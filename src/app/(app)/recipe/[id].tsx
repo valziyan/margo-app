@@ -9,12 +9,18 @@ import type { Recipe } from '@/core/types';
 import { useBook } from '@/data/book';
 import { money, pct, qty } from '@/lib/format';
 
+type NumKey = 'servings' | 'price' | 'modeVal' | 'gasMin' | 'laborMin';
+
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { book, saveRecipe, remove } = useBook();
   const saved = book.recipes.find((r) => r.id === id);
-  const [draft, setDraft] = useState<Recipe | undefined>(saved);
-  if (!saved || !draft) {
+  // A new recipe can open before the listener delivers it, so fall back to the saved copy until the first edit.
+  const [edited, setDraft] = useState<Recipe | undefined>(undefined);
+  // Number fields keep the typed text (e.g. "12.") so decimals can be entered; the number is parsed from it.
+  const [texts, setTexts] = useState<Partial<Record<NumKey, string>>>({});
+  const draft = edited ?? saved;
+  if (!draft) {
     return (
       <Screen>
         <Button kind="plain" title="‹ Back" onPress={() => router.back()} />
@@ -29,10 +35,16 @@ export default function RecipeScreen() {
   // Edits update the draft at once (so the numbers move as you type) and save when a field loses focus.
   const set = (patch: Partial<Recipe>) => setDraft({ ...draft, ...patch });
   const commit = () => saveRecipe(draft);
-  const numField = (key: 'servings' | 'price' | 'modeVal' | 'gasMin' | 'laborMin') => ({
-    value: draft[key] ? String(draft[key]) : '',
-    onChangeText: (v: string) => set({ [key]: num(v) }),
-    onBlur: commit,
+  const numField = (key: NumKey) => ({
+    value: texts[key] ?? (draft[key] ? String(draft[key]) : ''),
+    onChangeText: (v: string) => {
+      setTexts({ ...texts, [key]: v });
+      set({ [key]: num(v) });
+    },
+    onBlur: () => {
+      setTexts({ ...texts, [key]: undefined });
+      commit();
+    },
     keyboardType: 'decimal-pad' as const,
   });
 
@@ -79,7 +91,7 @@ export default function RecipeScreen() {
           </>
         ) : null}
         {c.price !== c.suggested && c.suggested > 0 ? (
-          <Button small kind="secondary" title={`Use ${money(c.suggested, cur, 0)}`} onPress={() => { const next = { ...draft, price: c.suggested }; setDraft(next); saveRecipe(next); }} />
+          <Button small kind="secondary" title={`Use ${money(c.suggested, cur, 0)}`} onPress={() => { const next = { ...draft, price: c.suggested }; setTexts({ ...texts, price: undefined }); setDraft(next); saveRecipe(next); }} />
         ) : null}
       </Card>
 

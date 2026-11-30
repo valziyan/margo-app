@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -15,14 +16,14 @@ const CURRENCIES: [string, string][] = [
 /** First run: shop name, currency and target margin, then start with examples or blank. */
 export default function Welcome() {
   const t = useTheme();
-  const { book, saveSettings, finishOnboarding } = useBook();
+  const { book, finishOnboarding } = useBook();
   const [shop, setShop] = useState(book.settings.shop);
   const [currency, setCurrency] = useState(book.settings.currency);
   const [margin, setMargin] = useState(String(book.settings.targetMargin));
 
   const start = (examples: boolean) => {
-    saveSettings({ shop: shop.trim(), currency, targetMargin: Math.min(90, Math.max(5, num(margin) || 50)) });
-    finishOnboarding(examples);
+    finishOnboarding({ shop: shop.trim(), currency, targetMargin: Math.min(90, Math.max(5, num(margin) || 50)) }, examples);
+    router.replace('/');
   };
 
   return (

@@ -18,6 +18,7 @@ function AppStack() {
   }
   const onWelcome = segments.at(-1) === 'welcome';
   if (!onboarded && !onWelcome) return <Redirect href="/welcome" />;
+  if (onboarded && onWelcome) return <Redirect href="/" />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.page } }}>
       <Stack.Screen name="(tabs)" />

@@ -29,7 +29,8 @@ interface BookState {
   /** True while some writes have not reached the server yet. */
   pending: boolean;
   saveSettings(patch: Partial<Settings>): void;
-  finishOnboarding(withExamples: boolean): void;
+  /** Saves the welcome answers and marks onboarding done in one write. */
+  finishOnboarding(patch: Partial<Settings>, withExamples: boolean): void;
   saveIngredient(i: Ingredient): void;
   saveRecipe(r: Recipe): void;
   saveCombo(c: Combo): void;
@@ -99,9 +100,10 @@ export function BookProvider({ uid, children }: { uid: string; children: ReactNo
         const next = JSON.parse(JSON.stringify({ ...settings, ...patch }));
         setDoc(userRef, { settings: next, updatedAt: serverTimestamp() }, { merge: true }).catch(report);
       },
-      finishOnboarding(withExamples) {
+      finishOnboarding(patch, withExamples) {
         const batch = writeBatch(db);
-        batch.set(userRef, { settings: JSON.parse(JSON.stringify(settings)), onboarded: true, updatedAt: serverTimestamp() }, { merge: true });
+        const next = JSON.parse(JSON.stringify({ ...settings, ...patch }));
+        batch.set(userRef, { settings: next, onboarded: true, updatedAt: serverTimestamp() }, { merge: true });
         if (withExamples) {
           const ex = exampleBook();
           for (const [kind, items] of [['ingredients', ex.ingredients], ['recipes', ex.recipes], ['combos', ex.combos]] as const) {
