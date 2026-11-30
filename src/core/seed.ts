@@ -1,0 +1,85 @@
+import type { Book, Ingredient, Settings, UnitId } from './types';
+
+export const DEFAULT_SETTINGS: Settings = {
+  shop: '',
+  category: '',
+  currency: '₱',
+  targetMargin: 50,
+  roundTo: 5,
+  lpgPrice: 1150,
+  lpgHours: 20,
+  wageDay: 600,
+  wageHours: 8,
+  monthlyUnits: 600,
+  openDays: 26,
+  costs: [
+    { id: 'c1', name: 'Stall or space rent', amount: 1500, type: 'month', on: true },
+    { id: 'c2', name: 'Internet and phone load', amount: 500, type: 'month', on: true },
+    { id: 'c3', name: 'Equipment wear (freezer, steamer)', amount: 300, type: 'month', on: true },
+    { id: 'c4', name: 'Card or e-wallet payment fee', amount: 2, type: 'pct', on: false },
+  ],
+  channels: [
+    { id: 'ch1', name: 'Direct (walk-in, chat orders)', fee: 0 },
+    { id: 'ch2', name: 'Delivery app', fee: 30 },
+  ],
+};
+
+/** Example data shown to new users, same as the web prototype. */
+export function exampleBook(now = Date.now()): Book {
+  const I = (
+    id: string, name: string, kind: Ingredient['kind'], price: number, qty: number, unit: UnitId,
+    yld: number, gPerCup: number | null = null,
+  ): Ingredient => ({ id, name, kind, price, qty, unit, yield: yld, gPerCup, ex: true, history: [{ price, date: now }] });
+  return {
+    settings: structuredClone(DEFAULT_SETTINGS),
+    ingredients: [
+      I('pork', 'Ground pork', 'ing', 320, 1, 'kg', 100),
+      I('singkamas', 'Jicama (singkamas)', 'ing', 60, 1, 'kg', 85),
+      I('carrot', 'Carrots', 'ing', 90, 1, 'kg', 90),
+      I('onion', 'Red onion', 'ing', 160, 1, 'kg', 90),
+      I('egg', 'Eggs (medium)', 'ing', 250, 1, 'tray', 100),
+      I('soy', 'Soy sauce', 'ing', 75, 1, 'L', 100),
+      I('wrapper', 'Dumpling wrappers', 'ing', 55, 50, 'pc', 100),
+      I('condensed', 'Condensed milk', 'ing', 72, 390, 'g', 100, 300),
+      I('evap', 'Evaporated milk', 'ing', 45, 370, 'ml', 100),
+      I('sugar', 'White sugar', 'ing', 85, 1, 'kg', 100, 200),
+      I('vanilla', 'Vanilla', 'ing', 30, 60, 'ml', 100),
+      I('clam', 'Small clamshell box', 'pack', 350, 100, 'pc', 100),
+      I('saucecup', 'Sauce cup with lid', 'pack', 95, 100, 'pc', 100),
+      I('llanera', 'Flan tin with lid', 'pack', 420, 30, 'pc', 100),
+    ],
+    recipes: [
+      {
+        id: 'siomai', name: 'Pork Siomai (10 pcs/pack)', servings: 10, unitName: 'pack', ex: true,
+        lines: [
+          { ingId: 'pork', qty: 1, unit: 'kg' }, { ingId: 'singkamas', qty: 200, unit: 'g' },
+          { ingId: 'carrot', qty: 150, unit: 'g' }, { ingId: 'onion', qty: 100, unit: 'g' },
+          { ingId: 'egg', qty: 2, unit: 'pc' }, { ingId: 'soy', qty: 3, unit: 'tbsp' },
+          { ingId: 'wrapper', qty: 100, unit: 'pc' },
+        ],
+        packs: [{ ingId: 'clam', qty: 1 }, { ingId: 'saucecup', qty: 1 }],
+        gasMin: 40, laborMin: 120,
+        others: [{ name: 'Electricity (steamer)', amount: 6 }, { name: 'Fare to the market', amount: 4 }],
+        simQty: 30, goal: 5000, mode: 'margin', modeVal: 50, price: 150,
+      },
+      {
+        id: 'flan', name: 'Leche Flan', servings: 4, unitName: 'tin', ex: true,
+        lines: [
+          { ingId: 'egg', qty: 10, unit: 'pc' }, { ingId: 'condensed', qty: 390, unit: 'g' },
+          { ingId: 'evap', qty: 370, unit: 'ml' }, { ingId: 'sugar', qty: 1, unit: 'cup' },
+          { ingId: 'vanilla', qty: 1, unit: 'tsp' },
+        ],
+        packs: [{ ingId: 'llanera', qty: 1 }],
+        gasMin: 50, laborMin: 45, others: [], simQty: 20, goal: 3000, mode: 'margin', modeVal: 50, price: 120,
+      },
+    ],
+    combos: [
+      {
+        id: 'cb1', name: 'Merienda set', ex: true,
+        items: [{ recipeId: 'siomai', qty: 1 }, { recipeId: 'flan', qty: 1 }],
+        extras: [{ name: 'Bottled iced tea', cost: 18 }],
+        price: 250,
+      },
+    ],
+  };
+}

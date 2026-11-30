@@ -1,3 +1,73 @@
 # Margo
 
-Food costing app for small food sellers. Expo (React Native) + Firebase.
+Food costing app for small food sellers: work out what each product really costs (ingredients, packaging,
+gas, labor and business bills) and get a price that makes a profit.
+
+Built with **Expo (React Native) + Firebase**, the same architecture as Upcrew:
+
+| Part | What it does |
+| --- | --- |
+| Expo SDK 58, Expo Router | The app. Native tabs, typed routes. Built with EAS. |
+| Firebase Auth | Google and Apple sign-in (email link later). |
+| Firestore (asia-southeast1) | Phones read and write directly with the native SDK. Offline cache and queued writes are on by default, so the app works at the market with no signal. |
+| Security rules | The permission check: each person can only touch `users/{their uid}/…`. Tested on the emulator in CI. |
+| Cloud Functions | None yet. Only for things a phone can't be trusted with (e.g. RevenueCat webhooks later). |
+
+## Code map
+
+- `src/core/` – costing math, types and example data. Pure TypeScript, no React or Firebase, unit tested
+  (`src/core/costing.test.ts`). Ported from the web prototype; the tests check the same numbers.
+- `src/data/` – auth state and the Firestore data layer (`BookProvider` / `useBook`).
+- `src/lib/firebase.ts` – Firebase setup and sign-in.
+- `src/app/` – screens (Expo Router). `sign-in`, `(app)/welcome`, tabs `Home`, `Recipes`, `Ingredients`, `Settings`,
+  plus `recipe/[id]` and the `ingredient/[id]` sheet.
+- `firebase/firestore.rules` and `firebase/rules-tests/` – rules and their emulator tests.
+
+### Data layout
+
+```
+users/{uid}                     settings, onboarded
+users/{uid}/ingredients/{id}
+users/{uid}/recipes/{id}
+users/{uid}/combos/{id}
+```
+
+## One-time setup
+
+1. **Firebase project** (Blaze plan, with a budget alert):
+   - Create Firestore in **Native mode, location `asia-southeast1`**.
+   - Authentication: enable **Google** and **Apple**.
+   - Add an **iOS app** (bundle ID `com.valziyan.margo`) and an **Android app** (package `com.valziyan.margo`,
+     plus the SHA-1 of your debug key and of the EAS signing key). Download `GoogleService-Info.plist` and
+     `google-services.json` into the project root. They are git-ignored.
+2. **EAS**: `npx eas-cli@latest init`, then upload both Firebase files as *file* environment variables
+   `GOOGLE_SERVICE_INFO_PLIST` and `GOOGLE_SERVICES_JSON`, and add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+3. **Apple**: turn on *Sign in with Apple* for the app ID.
+4. **GitHub** (for rule deploys from `main`): add secrets `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT`
+   (JSON key with *Firebase Rules Admin* and *Cloud Datastore Index Admin*), then set the repository variable
+   `FIREBASE_DEPLOY_ENABLED=true`.
+
+## Develop
+
+Needs Node 24. Firebase and the sign-in libraries are native, so use a development build, not Expo Go.
+
+```bash
+npm install
+cp .env.example .env.local          # fill in the Google web client ID
+npx eas-cli@latest build --profile development --platform android   # or ios, once
+npm start                            # then open the dev build
+```
+
+Local emulators instead of the real project: `npm run emulators` and set `EXPO_PUBLIC_USE_EMULATOR=1`.
+
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test              # costing math
+npm run test:rules    # Firestore rules on the emulator (needs Java 21)
+```
+
+CI runs all four on every pull request. `Deploy Firebase` deploys rules and indexes from `main` after the rules
+tests pass.
