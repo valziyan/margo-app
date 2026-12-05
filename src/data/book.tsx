@@ -1,11 +1,6 @@
 /**
- * The signed-in person's data, live from Firestore.
- *
- * Layout:
- *   users/{uid}                    settings, onboarded
- *   users/{uid}/ingredients/{id}
- *   users/{uid}/recipes/{id}
- *   users/{uid}/combos/{id}
+ * One business's data, live from Firestore: users/{uid}/businesses/{bid} and its
+ * ingredients, recipes and combos (see account.tsx for the whole layout).
  *
  * Reads come from listeners, which serve the offline cache first. Writes are not awaited:
  * Firestore applies them to the cache at once and syncs when the phone is online.
@@ -17,7 +12,6 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 
 import { DEFAULT_SETTINGS, exampleBook } from '@/core/seed';
 import type { Book, Combo, Ingredient, Recipe, Settings } from '@/core/types';
-import { applyTheme } from '@/lib/appearance';
 import { db } from '@/lib/firebase';
 
 type Kind = 'ingredients' | 'recipes' | 'combos';
@@ -48,7 +42,7 @@ function clean<T extends { id: string }>(item: T) {
 
 const report = (e: unknown) => console.warn('[margo] write failed', e);
 
-export function BookProvider({ uid, children }: { uid: string; children: ReactNode }) {
+export function BookProvider({ uid, businessId, children }: { uid: string; businessId: string; children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [onboarded, setOnboarded] = useState(false);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -58,7 +52,7 @@ export function BookProvider({ uid, children }: { uid: string; children: ReactNo
   const [pendingFlags, setPendingFlags] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const userRef = doc(db, 'users', uid);
+    const userRef = doc(db, 'users', uid, 'businesses', businessId);
     const mark = (k: keyof typeof loaded) => setLoaded((l) => (l[k] ? l : { ...l, [k]: true }));
     const pend = (k: string, v: boolean) => setPendingFlags((p) => (p[k] === v ? p : { ...p, [k]: v }));
 
@@ -86,16 +80,10 @@ export function BookProvider({ uid, children }: { uid: string; children: ReactNo
       ),
     ];
     return () => unsubs.forEach((u) => u());
-  }, [uid]);
-
-  // Follow the person's Appearance choice, and go back to light after sign-out.
-  useEffect(() => {
-    applyTheme(settings.theme);
-  }, [settings.theme]);
-  useEffect(() => () => applyTheme('light'), []);
+  }, [uid, businessId]);
 
   const value = useMemo<BookState>(() => {
-    const userRef = doc(db, 'users', uid);
+    const userRef = doc(db, 'users', uid, 'businesses', businessId);
     const put = (kind: Kind, item: Ingredient | Recipe | Combo) =>
       setDoc(doc(userRef, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() }).catch(report);
     return {
@@ -126,7 +114,7 @@ export function BookProvider({ uid, children }: { uid: string; children: ReactNo
         deleteDoc(doc(userRef, kind, id)).catch(report);
       },
     };
-  }, [uid, settings, ingredients, recipes, combos, loaded, onboarded, pendingFlags]);
+  }, [uid, businessId, settings, ingredients, recipes, combos, loaded, onboarded, pendingFlags]);
 
   return <BookContext value={value}>{children}</BookContext>;
 }

@@ -4,11 +4,13 @@ import { Pressable, View } from 'react-native';
 import { Button, Card, Chip, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { calcRecipe, monthlyTarget } from '@/core/costing';
+import { useAccount } from '@/data/account';
 import { useBook } from '@/data/book';
 import { money, pct } from '@/lib/format';
 
 export default function Home() {
   const { book, saveRecipe, pending } = useBook();
+  const { businesses } = useAccount();
   const cur = book.settings.currency;
   const rows = book.recipes.map((r) => ({ r, c: calcRecipe(book, r) }));
   const flagged = rows.filter((x) => x.c.status === 'loss' || x.c.status === 'low');
@@ -17,7 +19,13 @@ export default function Home() {
   return (
     <Screen>
       <View style={{ gap: Spacing.xs }}>
-        <T kind="title">{book.settings.shop || 'Your shop'}</T>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Switch business"
+          accessibilityHint={businesses.length > 1 ? `You have ${businesses.length} businesses` : 'Add another business'}
+          onPress={() => router.push('/businesses')}>
+          <T kind="title">{book.settings.shop || 'Your shop'} ▾</T>
+        </Pressable>
         <T kind="small" muted>{pending ? 'Saved on this phone. Syncing when online.' : 'All changes saved to your account.'}</T>
       </View>
 
