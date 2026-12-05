@@ -48,7 +48,7 @@ export default function SignIn() {
             onPress={() => run(signInWithApple)}
           />
         ) : null}
-        {busy ? <ActivityIndicator color={t.coral} /> : null}
+        {busy ? <ActivityIndicator color={t.accent} /> : null}
         <T kind="small" muted>Your data works offline and syncs when you’re back online.</T>
       </Card>
     </Screen>

@@ -56,8 +56,8 @@ export default function IngredientSheet() {
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
               onPress={() => setD({ ...d, unit: u })}
-              style={{ borderRadius: Radius.pill, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? t.teal : t.field, borderWidth: 2, borderColor: on ? t.tealDeep : t.line }}>
-              <T style={{ fontFamily: Fonts.bodyBold }}>{UNITS[u].label}</T>
+              style={{ borderRadius: Radius.pill, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: on ? t.sky : t.field, borderWidth: 2, borderColor: on ? t.skyDeep : t.line }}>
+              <T style={{ fontFamily: Fonts.bodyBold, color: on ? t.navy : t.ink }}>{UNITS[u].label}</T>
             </Pressable>
           );
         })}

@@ -46,8 +46,8 @@ export default function Welcome() {
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={name}
                   onPress={() => setCurrency(sym)}
-                  style={{ borderRadius: Radius.pill, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: on ? t.teal : t.field, borderWidth: 2, borderColor: on ? t.tealDeep : t.line }}>
-                  <T style={{ fontFamily: Fonts.bodyBold }}>{sym} {name}</T>
+                  style={{ borderRadius: Radius.pill, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: on ? t.sky : t.field, borderWidth: 2, borderColor: on ? t.skyDeep : t.line }}>
+                  <T style={{ fontFamily: Fonts.bodyBold, color: on ? t.navy : t.ink }}>{sym} {name}</T>
                 </Pressable>
               );
             })}
