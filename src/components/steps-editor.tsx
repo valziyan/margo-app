@@ -97,7 +97,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
                 </View>
               ) : (
                 <Pressable accessibilityRole="button" onPress={() => setTiming(new Set(timing).add(i))} hitSlop={6}>
-                  <T kind="small" style={{ color: t.accentDeep, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
+                  <T kind="small" style={{ color: t.link, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
                 </Pressable>
               )}
             </View>

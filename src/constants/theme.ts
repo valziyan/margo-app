@@ -26,6 +26,8 @@ export const Colors = {
     bad: '#B53C0F',
     badBg: '#FDE3D8',
     noneBg: '#E6F0FB',
+    /** Small links and actions on cards. */
+    link: '#034C8C',
     /** Text on the orange accent. Navy keeps it readable at small sizes. */
     onAccent: '#010440',
     /** Text on navy or blue. */
@@ -52,6 +54,7 @@ export const Colors = {
     bad: '#FF8A6E',
     badBg: '#40211A',
     noneBg: '#16226E',
+    link: '#88C1F2',
     onAccent: '#010440',
     onNavy: '#F2F2F2',
   },
