@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Margo: each person reads and writes only their own data under users/{uid}.
+// Margo: each person reads and writes only their own data under users/{uid}
+// (account doc, then users/{uid}/businesses/{bid} with ingredients, recipes, combos).
 // Phones talk to Firestore directly, so these rules are the permission check.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,7 +27,14 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly(allowed);
     }
 
-    function validProfile() {
+    function validAccount() {
+      let d = request.resource.data;
+      return onlyKeys(['activeBusiness', 'theme', 'createdAt', 'updatedAt'])
+        && (!('activeBusiness' in d) || shortText(d.activeBusiness, 40))
+        && (!('theme' in d) || d.theme in ['light', 'dark', 'system']);
+    }
+
+    function validBusiness() {
       return onlyKeys(['settings', 'onboarded', 'createdAt', 'updatedAt'])
         && (!('onboarded' in request.resource.data) || request.resource.data.onboarded is bool)
         && (!('settings' in request.resource.data) || request.resource.data.settings is map);
@@ -68,21 +76,27 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validProfile();
+      allow create, update: if isOwner(uid) && validAccount();
 
-      match /ingredients/{id} {
+      // Each business keeps its own settings, ingredients, recipes and combos.
+      match /businesses/{bid} {
         allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validIngredient();
-      }
+        allow create, update: if isOwner(uid) && bid.size() <= 40 && validBusiness();
 
-      match /recipes/{id} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validRecipe();
-      }
+        match /ingredients/{id} {
+          allow read, delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && validIngredient();
+        }
 
-      match /combos/{id} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid) && validCombo();
+        match /recipes/{id} {
+          allow read, delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && validRecipe();
+        }
+
+        match /combos/{id} {
+          allow read, delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && validCombo();
+        }
       }
     }
 

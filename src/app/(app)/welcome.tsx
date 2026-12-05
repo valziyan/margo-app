@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Button, Card, Field, Screen, T } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { num } from '@/core/costing';
+import { useAccount } from '@/data/account';
 import { useBook } from '@/data/book';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -17,6 +18,9 @@ const CURRENCIES: [string, string][] = [
 export default function Welcome() {
   const t = useTheme();
   const { book, finishOnboarding } = useBook();
+  const { businesses, activeId, deleteBusiness } = useAccount();
+  // A business added from the switcher can be cancelled; the first one cannot.
+  const canCancel = businesses.length > 1;
   const [shop, setShop] = useState(book.settings.shop);
   const [currency, setCurrency] = useState(book.settings.currency);
   const [margin, setMargin] = useState(String(book.settings.targetMargin));
@@ -29,7 +33,7 @@ export default function Welcome() {
   return (
     <Screen>
       <View style={{ gap: Spacing.sm, marginTop: Spacing.lg }}>
-        <T kind="title">Welcome to Margo</T>
+        <T kind="title">{canCancel ? 'Set up your new business' : 'Welcome to Margo'}</T>
         <T muted>Three quick questions, then you can price your first product.</T>
       </View>
       <Card style={{ gap: Spacing.lg }}>
@@ -64,6 +68,9 @@ export default function Welcome() {
       </Card>
       <Button title="Start with examples" onPress={() => start(true)} />
       <Button title="Start with a blank list" kind="secondary" onPress={() => start(false)} />
+      {canCancel ? (
+        <Button title="Cancel, don’t add it" kind="plain" onPress={() => deleteBusiness(activeId).catch((e) => console.warn('[margo] cancel failed', e))} />
+      ) : null}
       <T kind="small" muted>You can change all of this later in Settings, and delete the examples any time.</T>
     </Screen>
   );
