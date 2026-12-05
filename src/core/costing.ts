@@ -202,6 +202,13 @@ export const STATUS_LABEL: Record<Status, string> = {
   none: 'No price yet',
 };
 
+/** Total minutes of a recipe's timed steps, and how many of them use the stove. */
+export function stepTimes(r: Pick<Recipe, 'steps'>): { all: number; stove: number } {
+  const st = r.steps ?? [];
+  const mins = (x: { min?: number }) => Math.max(0, num(x.min));
+  return { all: st.reduce((a, x) => a + mins(x), 0), stove: st.filter((x) => x.stove).reduce((a, x) => a + mins(x), 0) };
+}
+
 /* ---------- Combos ---------- */
 
 export interface ComboResult {

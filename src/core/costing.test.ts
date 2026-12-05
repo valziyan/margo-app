@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, costPerBase, monthlyTarget, orderCalc, promoCalc, roundUp, toBase } from './costing';
+import { calcRecipe, comboCalc, costPerBase, monthlyTarget, orderCalc, promoCalc, roundUp, stepTimes, toBase } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
@@ -141,5 +141,13 @@ describe('monthlyTarget', () => {
     expect(t.month).toBe(2300);
     expect(t.piecesPerMonth).toBe(46);
     expect(t.piecesPerDay).toBe(2);
+  });
+});
+
+describe('stepTimes', () => {
+  it('adds up timed steps and stove steps, ignoring untimed ones', () => {
+    const b = book();
+    const r = { ...rec(b, 'flan'), steps: [{ text: 'Mix', min: 10 }, { text: 'Steam', min: 45, stove: true }, { text: 'Chill' }] };
+    expect(stepTimes(r)).toEqual({ all: 55, stove: 45 });
   });
 });

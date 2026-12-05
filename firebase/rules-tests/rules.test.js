@@ -71,8 +71,8 @@ describe('recipes and combos', () => {
 
   it('accepts cooking steps, up to 50', async () => {
     const ref = doc(ana(), 'users/ana/recipes/siomai');
-    await assertSucceeds(setDoc(ref, { ...recipe, steps: ['Chop', 'Mix', 'Steam'] }));
-    await assertFails(setDoc(ref, { ...recipe, steps: Array.from({ length: 51 }, (_, i) => `Step ${i + 1}`) }));
+    await assertSucceeds(setDoc(ref, { ...recipe, steps: [{ text: 'Chop' }, { text: 'Steam', min: 20, stove: true }] }));
+    await assertFails(setDoc(ref, { ...recipe, steps: Array.from({ length: 51 }, (_, i) => ({ text: `Step ${i + 1}` })) }));
     await assertFails(setDoc(ref, { ...recipe, steps: 'Chop then steam' }));
   });
 

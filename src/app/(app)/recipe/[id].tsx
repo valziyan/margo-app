@@ -122,7 +122,15 @@ export default function RecipeScreen() {
         <T kind="h2">How to make it</T>
         <StepsEditor
           steps={draft.steps ?? []}
+          gasMin={draft.gasMin}
+          laborMin={draft.laborMin}
           onChange={(steps) => set({ steps })}
+          onUseTimes={({ all, stove }) => {
+            const next = { ...draft, laborMin: all, gasMin: stove };
+            setTexts({ ...texts, gasMin: undefined, laborMin: undefined });
+            setDraft(next);
+            saveRecipe(next);
+          }}
           onCommit={(steps) => {
             const next = { ...draft, steps };
             setDraft(next);
