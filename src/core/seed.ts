@@ -61,6 +61,13 @@ export function exampleBook(now = Date.now()): Book {
         gasMin: 40, laborMin: 120,
         others: [{ name: 'Electricity (steamer)', amount: 6 }, { name: 'Fare to the market', amount: 4 }],
         simQty: 30, goal: 5000, mode: 'margin', modeVal: 50, price: 150,
+        steps: [
+          'Peel and finely chop the jicama, carrots and onion.',
+          'Mix the pork, chopped vegetables, eggs and soy sauce until sticky.',
+          'Put 1 heaping teaspoon of filling on each wrapper and fold up the sides.',
+          'Steam for 15 to 20 minutes until cooked through.',
+          'Pack 10 pieces per box with a sauce cup.',
+        ],
       },
       {
         id: 'flan', name: 'Leche Flan', servings: 4, unitName: 'tin', ex: true,
@@ -71,6 +78,13 @@ export function exampleBook(now = Date.now()): Book {
         ],
         packs: [{ ingId: 'llanera', qty: 1 }],
         gasMin: 50, laborMin: 45, others: [], simQty: 20, goal: 3000, mode: 'margin', modeVal: 50, price: 120,
+        steps: [
+          'Melt the sugar in the tins over low heat until golden. Let it set.',
+          'Mix the egg yolks, condensed milk, evaporated milk and vanilla gently. Strain.',
+          'Pour into the tins and cover with foil.',
+          'Steam on low heat for 40 to 45 minutes until set.',
+          'Cool, then chill before selling.',
+        ],
       },
     ],
     combos: [

@@ -47,11 +47,12 @@ service cloud.firestore {
     function validRecipe() {
       let d = request.resource.data;
       return onlyKeys(['name', 'servings', 'unitName', 'lines', 'packs', 'gasMin', 'laborMin', 'others',
-                       'mode', 'modeVal', 'price', 'useBiz', 'simQty', 'goal', 'promo', 'order', 'ex', 'updatedAt'])
+                       'mode', 'modeVal', 'price', 'useBiz', 'simQty', 'goal', 'promo', 'order', 'steps', 'ex', 'updatedAt'])
         && shortText(d.name, 120)
         && money(d.servings) && d.servings >= 1
         && d.lines is list && d.lines.size() <= 100
         && d.packs is list && d.packs.size() <= 30
+        && (!('steps' in d) || (d.steps is list && d.steps.size() <= 50))
         && d.mode in ['margin', 'markup']
         && money(d.price);
     }

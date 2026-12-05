@@ -69,6 +69,13 @@ describe('recipes and combos', () => {
     await assertSucceeds(setDoc(doc(ana(), 'users/ana/combos/cb1'), combo));
   });
 
+  it('accepts cooking steps, up to 50', async () => {
+    const ref = doc(ana(), 'users/ana/recipes/siomai');
+    await assertSucceeds(setDoc(ref, { ...recipe, steps: ['Chop', 'Mix', 'Steam'] }));
+    await assertFails(setDoc(ref, { ...recipe, steps: Array.from({ length: 51 }, (_, i) => `Step ${i + 1}`) }));
+    await assertFails(setDoc(ref, { ...recipe, steps: 'Chop then steam' }));
+  });
+
   it('refuses zero servings and a bad pricing mode', async () => {
     const ref = doc(ana(), 'users/ana/recipes/siomai');
     await assertFails(setDoc(ref, { ...recipe, servings: 0 }));

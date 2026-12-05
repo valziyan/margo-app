@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { StepsEditor } from '@/components/steps-editor';
 import { Button, Card, Chip, Field, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { calcRecipe, num } from '@/core/costing';
@@ -115,6 +116,19 @@ export default function RecipeScreen() {
           <View style={{ flex: 1 }}><Field label="Cooking minutes (gas)" {...numField('gasMin')} /></View>
           <View style={{ flex: 1 }}><Field label="Work minutes (labor)" {...numField('laborMin')} /></View>
         </Row>
+      </Card>
+
+      <Card>
+        <T kind="h2">How to make it</T>
+        <StepsEditor
+          steps={draft.steps ?? []}
+          onChange={(steps) => set({ steps })}
+          onCommit={(steps) => {
+            const next = { ...draft, steps };
+            setDraft(next);
+            saveRecipe(next);
+          }}
+        />
       </Card>
 
       <Button kind="secondary" title="Delete recipe" onPress={del} />

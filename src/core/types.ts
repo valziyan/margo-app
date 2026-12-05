@@ -110,6 +110,8 @@ export interface Recipe {
   useBiz?: boolean;
   simQty?: number;
   goal?: number;
+  /** Cooking instructions, one string per step. */
+  steps?: string[];
   promo?: Promo;
   order?: BulkOrder;
   ex?: boolean;
