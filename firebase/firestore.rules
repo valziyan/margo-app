@@ -1,0 +1,94 @@
+rules_version = '2';
+
+// Margo: each person reads and writes only their own data under users/{uid}.
+// Phones talk to Firestore directly, so these rules are the permission check.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function shortText(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function money(v) {
+      return (v is int || v is float) && v >= 0 && v <= 100000000;
+    }
+
+    // Keys every owned item may carry. Anything else is refused.
+    function onlyKeys(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+
+    function validProfile() {
+      return onlyKeys(['settings', 'onboarded', 'createdAt', 'updatedAt'])
+        && (!('onboarded' in request.resource.data) || request.resource.data.onboarded is bool)
+        && (!('settings' in request.resource.data) || request.resource.data.settings is map);
+    }
+
+    function validIngredient() {
+      let d = request.resource.data;
+      return onlyKeys(['name', 'kind', 'price', 'qty', 'unit', 'yield', 'gPerCup', 'history', 'ex', 'updatedAt'])
+        && shortText(d.name, 120)
+        && d.kind in ['ing', 'pack']
+        && money(d.price)
+        && money(d.qty)
+        && d.unit in ['g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'cup', 'pc', 'doz', 'tray']
+        && (d.yield is int || d.yield is float) && d.yield >= 1 && d.yield <= 100
+        && (!('history' in d) || (d.history is list && d.history.size() <= 100));
+    }
+
+    function validRecipe() {
+      let d = request.resource.data;
+      return onlyKeys(['name', 'servings', 'unitName', 'lines', 'packs', 'gasMin', 'laborMin', 'others',
+                       'mode', 'modeVal', 'price', 'useBiz', 'simQty', 'goal', 'promo', 'order', 'steps', 'ex', 'updatedAt'])
+        && shortText(d.name, 120)
+        && money(d.servings) && d.servings >= 1
+        && d.lines is list && d.lines.size() <= 100
+        && d.packs is list && d.packs.size() <= 30
+        && (!('steps' in d) || (d.steps is list && d.steps.size() <= 50))
+        && d.mode in ['margin', 'markup']
+        && money(d.price);
+    }
+
+    function validCombo() {
+      let d = request.resource.data;
+      return onlyKeys(['name', 'items', 'extras', 'price', 'ex', 'updatedAt'])
+        && shortText(d.name, 120)
+        && d.items is list && d.items.size() <= 30
+        && d.extras is list && d.extras.size() <= 30
+        && money(d.price);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+
+      match /ingredients/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validIngredient();
+      }
+
+      match /recipes/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validRecipe();
+      }
+
+      match /combos/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCombo();
+      }
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
