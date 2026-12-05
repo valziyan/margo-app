@@ -34,6 +34,8 @@ export interface Settings {
   /** Pieces sold per month, used to spread monthly costs. */
   monthlyUnits: number;
   openDays: number;
+  /** App colors. Light is the default; 'system' follows the phone. */
+  theme?: 'light' | 'dark' | 'system';
   costs: BusinessCost[];
   channels: SalesChannel[];
 }
