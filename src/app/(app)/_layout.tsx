@@ -12,7 +12,7 @@ function AppStack() {
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.page }}>
-        <ActivityIndicator color={t.coral} />
+        <ActivityIndicator color={t.accent} />
       </View>
     );
   }

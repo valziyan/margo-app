@@ -7,10 +7,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/data/auth';
+import { applyTheme } from '@/lib/appearance';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 SplashScreen.preventAutoHideAsync();
+// Light until the signed-in person's own choice loads.
+applyTheme('light');
 
 function RootStack() {
   const { user, initializing } = useAuth();

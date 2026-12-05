@@ -48,4 +48,4 @@ Docs: https://docs.expo.dev/eas/index.md
   `firebase/firestore.rules` and a test in `firebase/rules-tests/rules.test.js`.
 - Don't `await` Firestore writes in UI code: they resolve only once the server confirms, which never happens offline.
 - UI text is simple English. No Tagalog in the UI.
-- Look: Upcrew style (`src/constants/theme.ts`), yellow page, white cards with a drop edge, coral and teal, Fredoka and Nunito.
+- Look: Margo palette (navy #010440, blue #034C8C, sky #88C1F2, orange #F2541B, light #F2F2F2) on Upcrew-style shapes: white cards with a drop edge, Fredoka and Nunito. Tokens in `src/constants/theme.ts`.

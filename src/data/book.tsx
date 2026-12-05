@@ -17,6 +17,7 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 
 import { DEFAULT_SETTINGS, exampleBook } from '@/core/seed';
 import type { Book, Combo, Ingredient, Recipe, Settings } from '@/core/types';
+import { applyTheme } from '@/lib/appearance';
 import { db } from '@/lib/firebase';
 
 type Kind = 'ingredients' | 'recipes' | 'combos';
@@ -86,6 +87,12 @@ export function BookProvider({ uid, children }: { uid: string; children: ReactNo
     ];
     return () => unsubs.forEach((u) => u());
   }, [uid]);
+
+  // Follow the person's Appearance choice, and go back to light after sign-out.
+  useEffect(() => {
+    applyTheme(settings.theme);
+  }, [settings.theme]);
+  useEffect(() => () => applyTheme('light'), []);
 
   const value = useMemo<BookState>(() => {
     const userRef = doc(db, 'users', uid);

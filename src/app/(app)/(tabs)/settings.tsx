@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button, Card, Field, Row, Screen, T, Toggle } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { num } from '@/core/costing';
 import type { BusinessCost, Settings } from '@/core/types';
 import { useAuth } from '@/data/auth';
 import { newId, useBook } from '@/data/book';
+import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/firebase';
+
+const THEMES: [NonNullable<Settings['theme']>, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Auto']];
 
 const COST_TYPES: Record<BusinessCost['type'], string> = { month: 'per month', batch: 'per batch', piece: 'per piece', pct: '% of price' };
 
@@ -16,6 +19,7 @@ export default function SettingsScreen() {
   const { book, saveSettings } = useBook();
   const s = book.settings;
   const cur = s.currency;
+  const t = useTheme();
 
   const numSetting = (key: keyof Settings, label: string, extra: { prefix?: string; suffix?: string; hint?: string } = {}) => (
     <NumField key={key} label={label} initial={Number(s[key]) || 0} onSave={(v) => saveSettings({ [key]: v })} {...extra} />
@@ -26,6 +30,26 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <T kind="title">Settings</T>
+
+      <Card style={{ gap: Spacing.md }}>
+        <T kind="h2">Appearance</T>
+        <View style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: t.field, borderRadius: Radius.md, padding: 4 }}>
+          {THEMES.map(([key, label]) => {
+            const on = (s.theme ?? 'light') === key;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                onPress={() => saveSettings({ theme: key })}
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: on ? t.ink : 'transparent' }}>
+                <T style={{ fontFamily: Fonts.bodyBlack, color: on ? t.card : t.ink }}>{label}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+        <T kind="small" muted>Light is the default. Auto follows your phone’s dark mode setting.</T>
+      </Card>
 
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">Pricing</T>

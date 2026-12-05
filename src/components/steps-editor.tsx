@@ -53,7 +53,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
         const timed = timing.has(i) || num(step.min) > 0;
         return (
           <View key={i} style={styles.row}>
-            <View style={[styles.num, { backgroundColor: t.coral }]}>
+            <View style={[styles.num, { backgroundColor: t.accent }]}>
               <T style={{ color: t.onAccent, fontFamily: Fonts.headingBold }}>{i + 1}</T>
             </View>
             <View style={{ flex: 1, gap: Spacing.xs }}>
@@ -90,14 +90,14 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
                   <Switch
                     value={!!step.stove}
                     onValueChange={(v) => onCommit(patch(i, { stove: v }))}
-                    trackColor={{ true: t.coral }}
+                    trackColor={{ true: t.accent }}
                     accessibilityLabel={`Step ${i + 1} is on the stove`}
                   />
                   <T kind="small">On the stove</T>
                 </View>
               ) : (
                 <Pressable accessibilityRole="button" onPress={() => setTiming(new Set(timing).add(i))} hitSlop={6}>
-                  <T kind="small" style={{ color: t.coralDeep, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
+                  <T kind="small" style={{ color: t.link, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
                 </Pressable>
               )}
             </View>

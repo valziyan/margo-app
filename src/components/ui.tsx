@@ -45,8 +45,8 @@ export function Button({
   title, kind = 'primary', small, ...rest
 }: PressableProps & { title: string; kind?: 'primary' | 'secondary' | 'plain'; small?: boolean }) {
   const t = useTheme();
-  const bg = kind === 'primary' ? t.coral : kind === 'secondary' ? t.card : 'transparent';
-  const edge = kind === 'primary' ? t.coralDeep : kind === 'secondary' ? t.cardEdge : 'transparent';
+  const bg = kind === 'primary' ? t.accent : kind === 'secondary' ? t.card : 'transparent';
+  const edge = kind === 'primary' ? t.accentDeep : kind === 'secondary' ? t.cardEdge : 'transparent';
   const fg = kind === 'primary' ? t.onAccent : t.ink;
   return (
     <Pressable
@@ -100,7 +100,7 @@ export function Toggle({ label, value, onValueChange }: { label: string; value: 
   return (
     <View style={styles.row}>
       <T style={{ flex: 1 }}>{label}</T>
-      <Switch value={value} onValueChange={onValueChange} trackColor={{ true: t.teal }} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onValueChange} trackColor={{ true: t.sky }} accessibilityLabel={label} />
     </View>
   );
 }
