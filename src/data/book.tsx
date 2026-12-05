@@ -101,8 +101,11 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
         batch.set(userRef, { settings: next, onboarded: true, updatedAt: serverTimestamp() }, { merge: true });
         if (withExamples) {
           const ex = exampleBook();
+          // Ingredients copied from another business keep their own prices: don't overwrite them.
+          const have = { ingredients: ingredients, recipes: recipes, combos: combos };
           for (const [kind, items] of [['ingredients', ex.ingredients], ['recipes', ex.recipes], ['combos', ex.combos]] as const) {
-            for (const item of items) batch.set(doc(userRef, kind, item.id), clean(item));
+            const taken = new Set(have[kind].map((x) => x.id));
+            for (const item of items) if (!taken.has(item.id)) batch.set(doc(userRef, kind, item.id), clean(item));
           }
         }
         batch.commit().catch(report);

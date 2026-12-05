@@ -17,7 +17,7 @@ import {
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_SETTINGS } from '@/core/seed';
-import type { BusinessInfo, Settings, ThemeChoice } from '@/core/types';
+import type { BusinessInfo, Ingredient, Settings, ThemeChoice } from '@/core/types';
 import { applyTheme } from '@/lib/appearance';
 import { db } from '@/lib/firebase';
 
@@ -33,7 +33,7 @@ interface AccountState {
   setTheme(t: ThemeChoice): void;
   switchTo(id: string): void;
   /** Creates a business, opens it, and returns its id. It starts at the welcome questions. */
-  addBusiness(name: string, opts: { copyIngredientsFrom?: string; base: Settings }): string;
+  addBusiness(name: string, opts: { copyIngredients?: Ingredient[]; base: Settings }): string;
   /** Deletes a business and everything in it, and opens another one. */
   deleteBusiness(id: string): Promise<void>;
 }
@@ -41,6 +41,15 @@ interface AccountState {
 const AccountContext = createContext<AccountState | null>(null);
 const report = (e: unknown) => console.warn('[margo] write failed', e);
 const newId = () => 'b' + Math.random().toString(36).slice(2, 10);
+
+/** Queues writes in batches of up to 450 (Firestore allows 500 per batch). Not awaited. */
+function commitInChunks(writes: ((b: ReturnType<typeof writeBatch>) => void)[]) {
+  for (let i = 0; i < writes.length; i += 450) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 450).forEach((w) => w(batch));
+    batch.commit().catch(report);
+  }
+}
 
 export function AccountProvider({ uid, children }: { uid: string; children: ReactNode }) {
   const [userLoaded, setUserLoaded] = useState(false);
@@ -97,25 +106,22 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
       theme,
       setTheme: (t) => setUser({ theme: t }),
       switchTo: (id) => setUser({ activeBusiness: id }),
-      addBusiness(name, { copyIngredientsFrom, base }) {
+      addBusiness(name, { copyIngredients, base }) {
         const id = newId();
         const bizRef = doc(userRef, 'businesses', id);
         // Same currency and rates as a starting point; the welcome questions let them change it.
         const settings = { ...JSON.parse(JSON.stringify(base)), shop: name.trim(), costs: DEFAULT_SETTINGS.costs, channels: DEFAULT_SETTINGS.channels };
-        const create = async () => {
-          const batch = writeBatch(db);
-          batch.set(bizRef, { settings, onboarded: false, createdAt: serverTimestamp() });
-          if (copyIngredientsFrom) {
-            const snap = await getDocs(collection(userRef, 'businesses', copyIngredientsFrom, 'ingredients'));
-            snap.docs.slice(0, 450).forEach((d) => {
-              const { ex: _ex, ...rest } = d.data();
-              batch.set(doc(bizRef, 'ingredients', d.id), rest);
-            });
-          }
-          batch.set(userRef, { activeBusiness: id, updatedAt: serverTimestamp() }, { merge: true });
-          await batch.commit();
-        };
-        create().catch(report);
+        // Copies the list already on the phone, so it works offline. Batches hold up to 500 writes,
+        // so a long list goes in several. Writes are queued, not awaited.
+        const writes: ((b: ReturnType<typeof writeBatch>) => void)[] = [
+          (b) => b.set(bizRef, { settings, onboarded: false, createdAt: serverTimestamp() }),
+          ...(copyIngredients ?? []).map((ing) => (b: ReturnType<typeof writeBatch>) => {
+            const { id: ingId, ex: _ex, ...rest } = ing;
+            b.set(doc(bizRef, 'ingredients', ingId), JSON.parse(JSON.stringify(rest)));
+          }),
+          (b) => b.set(userRef, { activeBusiness: id, updatedAt: serverTimestamp() }, { merge: true }),
+        ];
+        commitInChunks(writes);
         return id;
       },
       async deleteBusiness(id) {
@@ -124,17 +130,13 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
         const bizRef = doc(userRef, 'businesses', id);
         if (activeId === id) setUser({ activeBusiness: others[0].id });
         // Firestore does not delete subcollections with their parent, so remove each item.
-        for (const kind of KINDS) {
-          const snap = await getDocs(collection(bizRef, kind));
-          for (let i = 0; i < snap.docs.length; i += 400) {
-            const batch = writeBatch(db);
-            snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-            await batch.commit();
-          }
-        }
-        const batch = writeBatch(db);
-        batch.delete(bizRef);
-        await batch.commit();
+        // Reading the lists is the only wait; the deletes are all queued at once, so they
+        // finish together when the phone is back online.
+        const snaps = await Promise.all(KINDS.map((kind) => getDocs(collection(bizRef, kind))));
+        commitInChunks([
+          ...snaps.flatMap((snap) => snap.docs.map((d) => (b: ReturnType<typeof writeBatch>) => b.delete(d.ref))),
+          (b) => b.delete(bizRef),
+        ]);
       },
     };
   }, [uid, businesses, activeBusiness, theme, userLoaded, listLoaded]);

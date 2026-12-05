@@ -14,7 +14,7 @@ export default function NewBusiness() {
   const current = businesses.find((b) => b.id === activeId)?.name ?? 'this business';
 
   const create = () => {
-    addBusiness(name, { copyIngredientsFrom: copy ? activeId : undefined, base: book.settings });
+    addBusiness(name, { copyIngredients: copy ? book.ingredients : undefined, base: book.settings });
     router.dismissAll();
   };
 
