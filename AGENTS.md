@@ -47,5 +47,8 @@ Docs: https://docs.expo.dev/eas/index.md
 - Phones write to Firestore directly. Any new collection or field needs a matching change in
   `firebase/firestore.rules` and a test in `firebase/rules-tests/rules.test.js`.
 - Don't `await` Firestore writes in UI code: they resolve only once the server confirms, which never happens offline.
+- Money is shown with `money()` (costs) or `price()` (selling prices) from `src/lib/format.ts`, never by joining a symbol and a number.
+  `settings.currency` is an ISO code, one per business.
+- Editing screens save through `useAutosave`, so going back never loses typing. One-tap changes offer `useUndo`.
 - UI text is simple English. No Tagalog in the UI.
 - Look: Margo palette (navy #010440, blue #034C8C, sky #88C1F2, orange #F2541B, light #F2F2F2) on Upcrew-style shapes: white cards with a drop edge, Fredoka and Nunito. Tokens in `src/constants/theme.ts`.

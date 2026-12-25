@@ -16,15 +16,14 @@ interface Props {
   steps: RecipeStep[];
   gasMin: number;
   laborMin: number;
-  /** Update while typing. */
+  /** Every edit. The screen saves it. */
   onChange: (s: RecipeStep[]) => void;
-  /** Save (on blur, reorder, delete or toggle). */
-  onCommit: (s: RecipeStep[]) => void;
+  onRemove: (i: number) => void;
   /** Copy the step times into the costing's cooking and work minutes. */
   onUseTimes: (t: { all: number; stove: number }) => void;
 }
 
-export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUseTimes }: Props) {
+export function StepsEditor({ steps, gasMin, laborMin, onChange, onRemove, onUseTimes }: Props) {
   const t = useTheme();
   // Steps where the person tapped "+ time" but has not typed minutes yet.
   const [timing, setTiming] = useState<Set<number>>(new Set());
@@ -39,7 +38,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
     const next = [...steps];
     [next[i], next[j]] = [next[j], next[i]];
     reset();
-    onCommit(next);
+    onChange(next);
   };
   const total = stepTimes({ steps });
   const matches = num(gasMin) === total.stove && num(laborMin) === total.all;
@@ -64,8 +63,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
                 placeholderTextColor={t.muted}
                 accessibilityLabel={`Step ${i + 1}`}
                 onChangeText={(v) => onChange(patch(i, { text: v }))}
-                onBlur={() => onCommit(steps)}
-                style={[styles.input, { color: t.ink, backgroundColor: t.field, borderColor: t.line }]}
+                style={[styles.input, { color: t.ink, backgroundColor: t.field, borderColor: t.edge }]}
               />
               {timed ? (
                 <View style={styles.timeRow}>
@@ -82,29 +80,38 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
                     onBlur={() => {
                       const { [i]: _, ...rest } = minText;
                       setMinText(rest);
-                      onCommit(steps);
                     }}
-                    style={[styles.min, { color: t.ink, backgroundColor: t.field, borderColor: t.line }]}
+                    style={[styles.min, { color: t.ink, backgroundColor: t.field, borderColor: t.edge }]}
                   />
                   <T kind="label">min</T>
                   <Switch
                     value={!!step.stove}
-                    onValueChange={(v) => onCommit(patch(i, { stove: v }))}
+                    onValueChange={(v) => onChange(patch(i, { stove: v }))}
                     trackColor={{ true: t.accent }}
                     accessibilityLabel={`Step ${i + 1} is on the stove`}
                   />
                   <T kind="small">On the stove</T>
                 </View>
-              ) : (
-                <Pressable accessibilityRole="button" onPress={() => setTiming(new Set(timing).add(i))} hitSlop={6}>
-                  <T kind="small" style={{ color: t.link, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
-                </Pressable>
-              )}
-            </View>
-            <View style={{ gap: 4 }}>
-              <IconBtn label={`Move step ${i + 1} up`} glyph="▲" disabled={i === 0} onPress={() => move(i, i - 1)} />
-              <IconBtn label={`Move step ${i + 1} down`} glyph="▼" disabled={i === steps.length - 1} onPress={() => move(i, i + 1)} />
-              <IconBtn label={`Delete step ${i + 1}`} glyph="✕" onPress={() => { reset(); onCommit(steps.filter((_, k) => k !== i)); }} />
+              ) : null}
+              <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  {!timed ? (
+                    <Pressable accessibilityRole="button" onPress={() => setTiming(new Set(timing).add(i))} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <T kind="small" style={{ color: t.link, fontFamily: Fonts.bodyBold }}>+ time (optional)</T>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <IconBtn label={`Move step ${i + 1} up`} glyph="▲" disabled={i === 0} onPress={() => move(i, i - 1)} />
+                <IconBtn label={`Move step ${i + 1} down`} glyph="▼" disabled={i === steps.length - 1} onPress={() => move(i, i + 1)} />
+                <IconBtn
+                  label={`Delete step ${i + 1}`}
+                  glyph="✕"
+                  onPress={() => {
+                    reset();
+                    onRemove(i);
+                  }}
+                />
+              </View>
             </View>
           </View>
         );
@@ -121,7 +128,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onCommit, onUse
           ) : (
             <>
               <T kind="small" muted>Your costing uses {qty(num(gasMin))} min of cooking and {qty(num(laborMin))} min of work.</T>
-              <Button small title="Use the step times" onPress={() => onUseTimes(total)} />
+              <Button small kind="secondary" title="Use the step times" onPress={() => onUseTimes(total)} />
             </>
           )}
         </View>
@@ -140,8 +147,7 @@ function IconBtn({ label, glyph, disabled, onPress }: { label: string; glyph: st
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={4}
-      style={[styles.icon, { backgroundColor: t.field, opacity: disabled ? 0.35 : 1 }]}>
+      style={[styles.icon, { backgroundColor: t.field, borderColor: t.edge, opacity: disabled ? 0.35 : 1 }]}>
       <T kind="small">{glyph}</T>
     </Pressable>
   );
@@ -152,7 +158,7 @@ const styles = StyleSheet.create({
   num: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   input: { minHeight: 48, borderWidth: 2, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: 10, fontFamily: Fonts.bodyBold, fontSize: 16, textAlignVertical: 'top' },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexWrap: 'wrap' },
-  min: { width: 64, minHeight: 40, borderWidth: 2, borderRadius: Radius.sm, paddingHorizontal: 8, textAlign: 'center', fontFamily: Fonts.bodyBold, fontSize: 16 },
+  min: { width: 64, minHeight: 44, borderWidth: 2, borderRadius: Radius.sm, paddingHorizontal: 8, textAlign: 'center', fontFamily: Fonts.bodyBold, fontSize: 16 },
   sum: { borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
-  icon: { width: 34, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

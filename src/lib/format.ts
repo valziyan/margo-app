@@ -1,8 +1,31 @@
-/** Money and number display. */
-export function money(n: number, currency: string, dp = 2): string {
+/** Money and number display. Money takes a currency code (or a symbol saved by an older version). */
+import { currencyOf } from '../core/currency';
+
+/** Symbol as written before an amount. Letter codes such as AED get a space. */
+export function symbolOf(currency: string): string {
+  const { symbol } = currencyOf(currency);
+  return /^[A-Z]{3}$/.test(symbol) ? `${symbol} ` : symbol;
+}
+
+/** Digits of an amount, without its sign or symbol. */
+export function amountText(n: number, currency: string, dp = currencyOf(currency).dp): string {
+  return Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+
+/** A cost or total, with the currency's usual decimals. */
+export function money(n: number, currency: string, dp?: number): string {
   if (!Number.isFinite(n)) return '–';
-  const abs = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-  return `${n < 0 ? '−' : ''}${currency}${abs}`;
+  return `${n < 0 ? '−' : ''}${symbolOf(currency)}${amountText(n, currency, dp)}`;
+}
+
+/** A selling price: ₱150 stays whole, $2.50 keeps its cents. */
+export function price(n: number, currency: string): string {
+  return money(n, currency, Number.isInteger(Math.round(n * 1000) / 1000) ? 0 : undefined);
+}
+
+/** Cost of one gram, ml or piece. Small amounts need more digits to mean anything. */
+export function unitMoney(n: number, currency: string): string {
+  return money(n, currency, n > 0 && n < 1 ? 3 : Math.max(2, currencyOf(currency).dp));
 }
 
 export function pct(n: number): string {
@@ -11,4 +34,12 @@ export function pct(n: number): string {
 
 export function qty(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/** "₱48 of every ₱100 you sell is profit." */
+export function marginWords(margin: number, currency: string): string {
+  const s = symbolOf(currency);
+  if (!Number.isFinite(margin)) return '';
+  if (margin < 0) return 'You lose money on each one.';
+  return `${s}${Math.round(margin)} of every ${s}100 you sell is profit.`;
 }

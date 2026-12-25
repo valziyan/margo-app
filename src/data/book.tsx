@@ -6,12 +6,13 @@
  * Firestore applies them to the cache at once and syncs when the phone is online.
  */
 import {
-  collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, writeBatch,
+  collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc,
 } from '@react-native-firebase/firestore';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_SETTINGS, exampleBook } from '@/core/seed';
 import type { Book, Combo, Ingredient, Recipe, Settings } from '@/core/types';
+import { commitInChunks, type Batch } from '@/data/batch';
 import { db } from '@/lib/firebase';
 
 type Kind = 'ingredients' | 'recipes' | 'combos';
@@ -26,6 +27,8 @@ interface BookState {
   saveSettings(patch: Partial<Settings>): void;
   /** Saves the welcome answers and marks onboarding done in one write. */
   finishOnboarding(patch: Partial<Settings>, withExamples: boolean): void;
+  /** Rewrites every item, e.g. after converting to another currency, or to undo that. */
+  replaceBook(next: Book): void;
   saveIngredient(i: Ingredient): void;
   saveRecipe(r: Recipe): void;
   saveCombo(c: Combo): void;
@@ -92,23 +95,35 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
       onboarded,
       pending: Object.values(pendingFlags).some(Boolean),
       saveSettings(patch) {
-        const next = JSON.parse(JSON.stringify({ ...settings, ...patch }));
-        setDoc(userRef, { settings: next, updatedAt: serverTimestamp() }, { merge: true }).catch(report);
+        // Only the changed fields, so two quick edits never overwrite each other.
+        setDoc(userRef, { settings: JSON.parse(JSON.stringify(patch)), updatedAt: serverTimestamp() }, { merge: true }).catch(report);
       },
       finishOnboarding(patch, withExamples) {
-        const batch = writeBatch(db);
-        const next = JSON.parse(JSON.stringify({ ...settings, ...patch }));
-        batch.set(userRef, { settings: next, onboarded: true, updatedAt: serverTimestamp() }, { merge: true });
+        const next = JSON.parse(JSON.stringify({ ...settings, ...patch })) as Settings;
+        const writes: ((b: Batch) => void)[] = [
+          (b) => b.set(userRef, { settings: next, onboarded: true, updatedAt: serverTimestamp() }, { merge: true }),
+        ];
         if (withExamples) {
-          const ex = exampleBook();
+          const ex = exampleBook(Date.now(), next.currency);
+          ex.recipes.forEach((r) => { r.modeVal = next.targetMargin; });
           // Ingredients copied from another business keep their own prices: don't overwrite them.
           const have = { ingredients: ingredients, recipes: recipes, combos: combos };
           for (const [kind, items] of [['ingredients', ex.ingredients], ['recipes', ex.recipes], ['combos', ex.combos]] as const) {
             const taken = new Set(have[kind].map((x) => x.id));
-            for (const item of items) if (!taken.has(item.id)) batch.set(doc(userRef, kind, item.id), clean(item));
+            for (const item of items) if (!taken.has(item.id)) writes.push((b) => b.set(doc(userRef, kind, item.id), clean(item)));
           }
         }
-        batch.commit().catch(report);
+        commitInChunks(writes).catch(report);
+      },
+      replaceBook(next) {
+        commitInChunks([
+          (b) => b.set(userRef, { settings: JSON.parse(JSON.stringify(next.settings)), updatedAt: serverTimestamp() }, { merge: true }),
+          ...(['ingredients', 'recipes', 'combos'] as const).flatMap((kind) =>
+            next[kind].map((item) => (b: Batch) => {
+              b.set(doc(userRef, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() });
+            }),
+          ),
+        ]).catch(report);
       },
       saveIngredient: (i) => put('ingredients', i),
       saveRecipe: (r) => put('recipes', r),

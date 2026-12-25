@@ -12,6 +12,8 @@ export const Colors = {
     ink: '#010440',
     muted: '#4A5478',
     line: '#C9DDF2',
+    /** Edges of inputs and outlined buttons. At least 3:1 on cards, fields and the page. */
+    edge: '#718AAE',
     field: '#F5F9FE',
     navy: '#010440',
     blue: '#034C8C',
@@ -40,6 +42,7 @@ export const Colors = {
     ink: '#F2F2F2',
     muted: '#AEB9DC',
     line: '#26347F',
+    edge: '#6F80CC',
     field: '#16226E',
     navy: '#010440',
     blue: '#3B7FC0',

@@ -1,122 +1,218 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
+import { LineSheet } from '@/components/line-sheet';
 import { StepsEditor } from '@/components/steps-editor';
-import { Button, Card, Chip, Field, Row, Screen, Stat, T } from '@/components/ui';
+import { useUndo } from '@/components/undo';
+import { BackBar, BigMoney, Button, Card, Chip, Field, LinkRow, NumField, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { calcRecipe, num } from '@/core/costing';
+import { calcRecipe } from '@/core/costing';
 import type { Recipe } from '@/core/types';
+import { UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
-import { money, pct, qty } from '@/lib/format';
+import { useAutosave } from '@/hooks/use-autosave';
+import { useTheme } from '@/hooks/use-theme';
+import { marginWords, money, pct, price, qty, symbolOf } from '@/lib/format';
 
-type NumKey = 'servings' | 'price' | 'modeVal' | 'gasMin' | 'laborMin';
+const blank = (id: string, modeVal: number): Recipe => ({
+  id, name: '', servings: 10, unitName: 'piece', lines: [], packs: [], gasMin: 0, laborMin: 0, others: [], mode: 'margin', modeVal, price: 0,
+});
+
+/** A new recipe is kept only once it holds something worth keeping. */
+const worthSaving = (r: Recipe) => !!(r.name.trim() || r.lines.length || r.packs.length || r.others.length || r.steps?.length);
 
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useTheme();
+  const undo = useUndo();
+  const { id, isNew } = useLocalSearchParams<{ id: string; isNew?: string }>();
   const { book, saveRecipe, remove } = useBook();
   const saved = book.recipes.find((r) => r.id === id);
-  // A new recipe can open before the listener delivers it, so fall back to the saved copy until the first edit.
-  const [edited, setDraft] = useState<Recipe | undefined>(undefined);
-  // Number fields keep the typed text (e.g. "12.") so decimals can be entered; the number is parsed from it.
-  const [texts, setTexts] = useState<Partial<Record<NumKey, string>>>({});
+  const [edited, setDraft] = useState<Recipe | undefined>(() => (isNew && !saved ? blank(id, book.settings.targetMargin) : undefined));
+  const [editing, setEditing] = useState<{ list: 'lines' | 'packs'; at: number | null } | null>(null);
   const draft = edited ?? saved;
+  const stopSaving = useAutosave(edited && (saved || worthSaving(edited)) ? edited : undefined, saveRecipe);
+
+  // An undo for this draft makes no sense once the page is closed.
+  const { clear } = undo;
+  useEffect(() => clear, [clear]);
+
   if (!draft) {
     return (
       <Screen>
-        <Button kind="plain" title="‹ Back" onPress={() => router.back()} />
+        <BackBar to="Recipes" onPress={() => router.back()} />
         <T>This recipe was deleted.</T>
       </Screen>
     );
   }
   const cur = book.settings.currency;
   const c = calcRecipe(book, draft);
-  const unit = draft.unitName || 'piece';
+  const unit = draft.unitName.trim() || 'piece';
+  const set = (patch: Partial<Recipe>) => setDraft((d) => ({ ...(d ?? draft), ...patch }));
 
-  // Edits update the draft at once (so the numbers move as you type) and save when a field loses focus.
-  const set = (patch: Partial<Recipe>) => setDraft({ ...draft, ...patch });
-  const commit = () => saveRecipe(draft);
-  const numField = (key: NumKey) => ({
-    value: texts[key] ?? (draft[key] ? String(draft[key]) : ''),
-    onChangeText: (v: string) => {
-      setTexts({ ...texts, [key]: v });
-      set({ [key]: num(v) });
-    },
-    onBlur: () => {
-      setTexts({ ...texts, [key]: undefined });
-      commit();
-    },
-    keyboardType: 'decimal-pad' as const,
-  });
+  const del = () => {
+    const combos = book.combos.filter((k) => k.items.some((i) => i.recipeId === draft.id)).map((k) => k.name || 'Untitled combo');
+    Alert.alert(
+      `Delete ${draft.name || 'this recipe'}?`,
+      combos.length ? `It is part of ${combos.join(', ')}. This can’t be undone.` : 'This can’t be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => { stopSaving(); remove('recipes', draft.id); router.back(); } },
+      ],
+    );
+  };
 
-  const del = () =>
-    Alert.alert('Delete this recipe?', draft.name || 'Untitled recipe', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => { remove('recipes', draft.id); router.back(); } },
-    ]);
+  /** Removes one row from a list in the draft. Undo puts it back and keeps any edits made since. */
+  const removeAt = (list: 'lines' | 'packs' | 'others' | 'steps', at: number, name: string) => {
+    const rows: unknown[] = draft[list] ?? [];
+    set({ [list]: rows.filter((_, k) => k !== at) });
+    undo.show(`${name} removed`, () =>
+      setDraft((d) => {
+        const now: unknown[] = [...((d ?? draft)[list] ?? [])];
+        now.splice(at, 0, rows[at]);
+        return { ...(d ?? draft), [list]: now };
+      }),
+    );
+  };
+
+  const at = editing?.at ?? null;
+  const packLine = editing?.list === 'packs' && at != null ? draft.packs[at] : undefined;
+  const line = editing?.list === 'lines' && at != null ? draft.lines[at] : packLine ? { ...packLine, unit: 'pc' as const } : undefined;
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button kind="plain" small title="‹ Recipes" onPress={() => router.back()} />
+      <BackBar to="Recipes" onPress={() => router.back()}>
         <Chip status={c.status} />
-      </Row>
+      </BackBar>
 
       <Card style={{ gap: Spacing.md }}>
-        <Field label="Product name" value={draft.name} onChangeText={(v) => set({ name: v })} onBlur={commit} placeholder="e.g. Pork siomai" />
-        <Row style={{ gap: Spacing.md }}>
-          <View style={{ flex: 1 }}><Field label="One batch makes" {...numField('servings')} /></View>
-          <View style={{ flex: 1 }}><Field label="Sold by the" value={draft.unitName} onChangeText={(v) => set({ unitName: v })} onBlur={commit} placeholder="piece" /></View>
+        <Field label="Product name" maxLength={100} value={draft.name} onChangeText={(name) => set({ name })} placeholder="e.g. Pork siomai" />
+        <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}><NumField label="One batch makes" required min={1} value={draft.servings} onChange={(servings) => set({ servings })} /></View>
+          <View style={{ flex: 1 }}><Field label="Sold by the" maxLength={30} value={draft.unitName} onChangeText={(unitName) => set({ unitName })} placeholder="piece" /></View>
         </Row>
       </Card>
-
-      <Card>
-        <T kind="label" muted>Cost per {unit}</T>
-        <T kind="big">{money(c.perPc, cur)}</T>
-        {c.parts.filter((p) => p.amount > 0).map((p) => (
-          <Stat key={p.key} label={p.label} value={money(p.amount, cur)} />
-        ))}
-        {c.errors ? <T kind="small" style={{ marginTop: Spacing.sm }}>Some ingredients can’t convert units. Check grams per cup.</T> : null}
-      </Card>
-
-      <Card style={{ gap: Spacing.md }}>
-        <T kind="h2">Price</T>
-        <Field label={`Profit margin you want`} suffix="%" {...numField('modeVal')} />
-        <Stat label="Suggested price" value={money(c.suggested, cur, 0)} strong />
-        <Field label={`Your price per ${unit}`} prefix={cur} {...numField('price')} />
-        {c.price > 0 ? (
-          <>
-            <Stat label={`Profit per ${unit}`} value={money(c.profit, cur)} tone={c.profit < 0 ? 'bad' : 'ok'} />
-            <Stat label="Margin" value={pct(c.margin)} />
-            {c.breakEven != null ? <Stat label="Sell this many to cover the batch" value={qty(c.breakEven)} /> : null}
-          </>
-        ) : null}
-        {c.price !== c.suggested && c.suggested > 0 ? (
-          <Button small kind="secondary" title={`Use ${money(c.suggested, cur, 0)}`} onPress={() => { const next = { ...draft, price: c.suggested }; setTexts({ ...texts, price: undefined }); setDraft(next); saveRecipe(next); }} />
-        ) : null}
-      </Card>
-
-      {c.channels.length > 1 ? (
-        <Card>
-          <T kind="h2">Where you sell</T>
-          {c.channels.map((ch) => (
-            <Stat key={ch.name} label={`${ch.name}${ch.fee ? ` (${ch.fee}% fee)` : ''}`} value={money(ch.suggested, cur, 0)} />
-          ))}
-          <T kind="small" muted>Each price keeps the same profit per {unit} after the channel’s fee.</T>
-        </Card>
-      ) : null}
 
       <Card>
         <T kind="h2">Ingredients</T>
-        {draft.lines.length ? draft.lines.map((l, ix) => {
-          const lc = c.lines[ix];
-          return <Stat key={`${l.ingId}-${ix}`} label={`${lc?.ing?.name ?? 'Missing ingredient'} · ${qty(l.qty)} ${l.unit}`} value={money(lc?.cost ?? 0, cur)} />;
-        }) : <T muted>No ingredients yet.</T>}
-        <Row style={{ gap: Spacing.md, marginTop: Spacing.sm }}>
-          <View style={{ flex: 1 }}><Field label="Cooking minutes (gas)" {...numField('gasMin')} /></View>
-          <View style={{ flex: 1 }}><Field label="Work minutes (labor)" {...numField('laborMin')} /></View>
-        </Row>
+        <T kind="small" muted>{draft.lines.length ? 'For one batch. Tap one to change it.' : 'Add what goes into one batch, and Margo works out the cost.'}</T>
+        {draft.lines.map((l, at) => {
+          const lc = c.lines[at];
+          const name = lc?.ing?.name ?? 'Missing ingredient';
+          const note = lc?.err === 'missing' ? 'It was deleted. Tap to replace it.' : lc?.err === 'convert' ? 'Tap to add the grams in one cup.' : `${qty(l.qty)} ${UNITS[l.unit].label}`;
+          return <LinkRow key={`${l.ingId}-${at}`} bad={!!lc?.err} title={name} note={note} value={lc?.err ? '–' : money(lc?.cost ?? 0, cur)} onPress={() => setEditing({ list: 'lines', at })} />;
+        })}
+        <Button kind={draft.lines.length ? 'secondary' : 'primary'} title="+ Add ingredient" onPress={() => setEditing({ list: 'lines', at: null })} />
       </Card>
+
+      <Card>
+        <T kind="h2">Packaging</T>
+        {draft.packs.length ? null : <T kind="small" muted>Boxes, cups, bags or stickers for each {unit}.</T>}
+        {draft.packs.map((p, at) => {
+          const pc = c.packs[at];
+          return (
+            <LinkRow
+              key={`${p.ingId}-${at}`}
+              bad={!!pc?.err}
+              title={pc?.ing?.name ?? 'Missing packaging'}
+              note={pc?.err ? 'It was deleted. Tap to replace it.' : `${qty(p.qty)} for each ${unit}`}
+              value={pc?.err ? '–' : money(pc?.cost ?? 0, cur)}
+              onPress={() => setEditing({ list: 'packs', at })}
+            />
+          );
+        })}
+        <Button kind="secondary" title="+ Add packaging" onPress={() => setEditing({ list: 'packs', at: null })} />
+      </Card>
+
+      <Card style={{ gap: Spacing.md }}>
+        <T kind="h2">Time and other costs</T>
+        <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}><NumField label="Cooking time" hint="Uses gas" suffix="min" value={draft.gasMin} onChange={(gasMin) => set({ gasMin })} /></View>
+          <View style={{ flex: 1 }}><NumField label="Work time" hint="Uses wages" suffix="min" value={draft.laborMin} onChange={(laborMin) => set({ laborMin })} /></View>
+        </Row>
+        {draft.others.map((o, at) => {
+          const patch = (p: Partial<typeof o>) => set({ others: draft.others.map((x, k) => (k === at ? { ...x, ...p } : x)) });
+          return (
+            <View key={at} style={{ gap: Spacing.xs }}>
+              <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
+                <View style={{ flex: 3 }}><Field label="Other cost" maxLength={60} value={o.name} onChangeText={(name) => patch({ name })} placeholder="e.g. Fare to the market" /></View>
+                <View style={{ flex: 2 }}><NumField label="Per batch" prefix={symbolOf(cur)} value={o.amount} onChange={(amount) => patch({ amount })} /></View>
+              </Row>
+              <Button small kind="plain" title="Remove" accessibilityLabel={`Remove ${o.name || 'other cost'}`} style={{ alignSelf: 'flex-end' }} onPress={() => removeAt('others', at, o.name || 'Other cost')} />
+            </View>
+          );
+        })}
+        <Button kind="secondary" title="+ Add other cost" onPress={() => set({ others: [...draft.others, { name: '', amount: 0 }] })} />
+      </Card>
+
+      {c.empty ? (
+        <Card>
+          <T kind="h2">Cost and price</T>
+          <T muted>Add an ingredient to see your cost and a suggested price.</T>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <T kind="label" muted>Cost per {unit}</T>
+            <BigMoney value={c.perPc} currency={cur} />
+            {c.parts.filter((p) => p.amount > 0).map((p) => (
+              <Stat key={p.key} label={p.label} value={money(p.amount, cur)} />
+            ))}
+            {c.errors ? (
+              <T style={{ color: t.bad, marginTop: Spacing.sm }}>
+                This cost is too low. {c.errors === 1 ? 'One item' : `${c.errors} items`} above can’t be counted yet.
+              </T>
+            ) : null}
+          </Card>
+
+          <Card style={{ gap: Spacing.md }}>
+            <T kind="h2">Price</T>
+            {c.errors ? (
+              <T muted>Fix the items marked above to see a suggested price.</T>
+            ) : (
+              <>
+                <View>
+                  <T kind="label" muted>Suggested price per {unit}</T>
+                  <BigMoney value={c.suggested} currency={cur} whole />
+                </View>
+                {c.price !== c.suggested ? (
+                  <Button title={`Use ${price(c.suggested, cur)}`} onPress={() => set({ price: c.suggested })} />
+                ) : null}
+              </>
+            )}
+            <NumField
+              label="Profit margin you want"
+              hint={marginWords(draft.modeVal, cur)}
+              suffix="%"
+              required
+              max={90}
+              maxNote="90% is the most Margo can use. Costs need the rest."
+              value={draft.modeVal}
+              onChange={(modeVal) => set({ modeVal })}
+            />
+            <NumField label={`Your price per ${unit}`} prefix={symbolOf(cur)} value={draft.price} onChange={(p) => set({ price: p })} />
+            {c.price > 0 && !c.errors ? (
+              <View>
+                <Stat label={`Profit per ${unit}`} value={money(c.profit, cur)} tone={c.profit < 0 ? 'bad' : 'ok'} />
+                <Stat label="Margin" value={pct(c.margin)} />
+                {c.breakEven != null ? <Stat label="Sell this many to cover the batch" value={qty(c.breakEven)} /> : null}
+                <T kind="small" muted>{marginWords(c.margin, cur)}</T>
+              </View>
+            ) : null}
+          </Card>
+
+          {!c.errors && c.channels.some((ch) => ch.fee > 0) ? (
+            <Card>
+              <T kind="h2">Where you sell</T>
+              {c.channels.map((ch, at) => (
+                <Stat key={at} label={`${ch.name}${ch.fee ? ` (${ch.fee}% fee)` : ''}`} value={price(ch.suggested, cur)} />
+              ))}
+              <T kind="small" muted>Each price keeps the same profit per {unit} after the fee.</T>
+              <Button small kind="plain" title="Change places and fees ›" onPress={() => router.push('/channels')} />
+            </Card>
+          ) : null}
+        </>
+      )}
 
       <Card>
         <T kind="h2">How to make it</T>
@@ -125,21 +221,33 @@ export default function RecipeScreen() {
           gasMin={draft.gasMin}
           laborMin={draft.laborMin}
           onChange={(steps) => set({ steps })}
-          onUseTimes={({ all, stove }) => {
-            const next = { ...draft, laborMin: all, gasMin: stove };
-            setTexts({ ...texts, gasMin: undefined, laborMin: undefined });
-            setDraft(next);
-            saveRecipe(next);
-          }}
-          onCommit={(steps) => {
-            const next = { ...draft, steps };
-            setDraft(next);
-            saveRecipe(next);
-          }}
+          onRemove={(i) => removeAt('steps', i, `Step ${i + 1}`)}
+          onUseTimes={({ all, stove }) => set({ laborMin: all, gasMin: stove })}
         />
       </Card>
 
-      <Button kind="secondary" title="Delete recipe" onPress={del} />
+      {saved ? <Button kind="danger" title="Delete recipe" onPress={del} /> : null}
+
+      {editing ? (
+        <LineSheet
+          kind={editing.list === 'lines' ? 'ing' : 'pack'}
+          soldBy={unit}
+          line={line}
+          onClose={() => setEditing(null)}
+          onRemove={() => {
+            const { list, at } = editing;
+            setEditing(null);
+            if (at != null) removeAt(list, at, (list === 'lines' ? c.lines : c.packs)[at]?.ing?.name ?? 'Item');
+          }}
+          onSave={(l) => {
+            const { list, at } = editing;
+            const row = list === 'lines' ? l : { ingId: l.ingId, qty: l.qty };
+            const rows = draft[list];
+            set({ [list]: at == null ? [...rows, row] : rows.map((x, k) => (k === at ? row : x)) });
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

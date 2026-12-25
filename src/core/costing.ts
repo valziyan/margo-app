@@ -5,9 +5,17 @@
 import type { Book, Combo, Ingredient, Recipe, Settings, Status, UnitId } from './types';
 import { UNITS } from './units';
 
-/** Parse loose user input ("1,200", "", null) to a finite number. */
+/**
+ * Parse loose user input ("1,200", "", null) to a finite number. Phones set to some languages type a
+ * comma for decimals, so "12,5" is 12.5, while "1,200" is still one thousand two hundred.
+ */
 export function num(v: unknown): number {
-  const n = parseFloat(String(v ?? '').replace(/,/g, ''));
+  let s = String(v ?? '').trim();
+  const comma = s.lastIndexOf(',');
+  const decimalComma =
+    comma >= 0 && (s.includes('.') ? s.lastIndexOf('.') < comma : s.indexOf(',') === comma && !/^-?[1-9]\d{0,2},\d{3}$/.test(s));
+  s = decimalComma ? `${s.slice(0, comma).replace(/\./g, '')}.${s.slice(comma + 1)}` : s.replace(/,/g, '');
+  const n = parseFloat(s);
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -82,8 +90,11 @@ export function biz(s: Settings): BizCosts {
 /** Round a price up to the shop's rounding step. */
 export function roundUp(v: number, roundTo: number): number {
   const r = num(roundTo) || 1;
-  return Math.ceil(v / r - 1e-9) * r;
+  return tidy(Math.ceil(v / r - 1e-9) * r);
 }
+
+/** Drops float noise such as 2.5500000000000003. */
+const tidy = (v: number) => Math.round(v * 1e6) / 1e6;
 
 export interface ChannelResult {
   name: string;
@@ -102,7 +113,7 @@ export interface CostPart {
 export interface RecipeResult {
   servings: number;
   lines: LineCost[];
-  packs: { cost: number; ing?: Ingredient }[];
+  packs: LineCost[];
   ingBatch: number;
   packPc: number;
   gasBatch: number;
@@ -125,7 +136,10 @@ export interface RecipeResult {
   channels: ChannelResult[];
   parts: CostPart[];
   status: Status;
+  /** Ingredients or packaging that are missing or can't be costed. The cost is too low when this is not 0. */
   errors: number;
+  /** Nothing has been added yet, so there is no cost to price from. */
+  empty: boolean;
 }
 
 export function calcRecipe(book: Book, r: Recipe): RecipeResult {
@@ -135,7 +149,8 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   const packs = (r.packs ?? []).map((p) => {
     const i = book.ingredients.find((x) => x.id === p.ingId);
     const c = i ? costPerBase(i) : null;
-    return { cost: i && c != null ? c * num(p.qty) : 0, ing: i };
+    const err: LineError | undefined = !i ? 'missing' : c == null ? 'price' : undefined;
+    return { cost: i && c != null ? c * num(p.qty) : 0, ing: i, err };
   });
   const ingBatch = lines.reduce((a, b) => a + b.cost, 0);
   const packPc = packs.reduce((a, b) => a + b.cost, 0);
@@ -149,15 +164,16 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   const perPc = (ingBatch + gasBatch + laborBatch + otherBatch) / servings + packPc + bizPc;
   const batchTotal = perPc * servings;
   const mv = num(r.modeVal);
+  const empty = !r.lines?.length && !r.packs?.length && !(r.others ?? []).some((o) => num(o.amount) > 0);
   const rawDirect =
-    perPc <= 0
+    empty || perPc <= 0
       ? 0
       : r.mode === 'markup'
         ? (perPc * (1 + mv / 100)) / Math.max(0.05, 1 - fee)
         : perPc / Math.max(0.05, 1 - Math.min(mv, 95) / 100 - fee);
   // On a channel with its own fee, keep the same profit per piece as selling direct.
   const priceFor = (extra: number) =>
-    perPc > 0 ? roundUp((rawDirect * (1 - fee)) / Math.max(0.05, 1 - fee - extra), s.roundTo) : 0;
+    rawDirect > 0 ? roundUp((rawDirect * (1 - fee)) / Math.max(0.05, 1 - fee - extra), s.roundTo) : 0;
   const suggested = priceFor(0);
   const price = num(r.price);
   const feeAmt = price * fee;
@@ -176,10 +192,12 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
       profitAtSugg: sp - sp * (fee + cf) - perPc,
     };
   });
-  const target = num(s.targetMargin);
+  // Judge by the margin set on this product, the same one its suggested price aims for.
+  const target = r.mode === 'margin' ? Math.min(mv, 95) : num(s.targetMargin);
+  const errors = [...lines, ...packs].filter((l) => l.err).length;
   let status: Status = 'none';
-  if (price > 0) status = profit < 0 ? 'loss' : margin < target - 0.05 ? 'low' : 'ok';
-  const errors = lines.filter((l) => l.err && l.err !== 'missing').length;
+  if (errors || (empty && price > 0)) status = 'incomplete';
+  else if (price > 0) status = profit < 0 ? 'loss' : margin < target - 0.05 ? 'low' : 'ok';
   const foodCost = price > 0 ? (ingBatch / servings / price) * 100 : NaN;
   const parts: CostPart[] = [
     { key: 'ingredients', label: 'Ingredients', amount: ingBatch / servings },
@@ -191,8 +209,15 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   ];
   return {
     servings, lines, packs, ingBatch, packPc, gasBatch, laborBatch, otherBatch, bizPc, useBiz, fee, feeAmt,
-    perPc, batchTotal, suggested, price, profit, margin, markup, breakEven, foodCost, channels, parts, status, errors,
+    perPc, batchTotal, suggested, price, profit, margin, markup, breakEven, foodCost, channels, parts, status, errors, empty,
   };
+}
+
+/** Names of the recipes that use an ingredient or packaging item. */
+export function usedIn(book: Book, ingId: string): string[] {
+  return book.recipes
+    .filter((r) => [...(r.lines ?? []), ...(r.packs ?? [])].some((l) => l.ingId === ingId))
+    .map((r) => r.name || 'Untitled recipe');
 }
 
 export const STATUS_LABEL: Record<Status, string> = {
@@ -200,6 +225,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   low: 'Low profit',
   loss: 'Losing money',
   none: 'No price yet',
+  incomplete: 'Cost incomplete',
 };
 
 /** Total minutes of a recipe's timed steps, and how many of them use the stove. */
@@ -254,7 +280,7 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   let suggestion: ComboResult['suggestion'] = 'target';
   if (sepItems > 0 && targetPrice > sepItems) {
     // The target margin would make the combo dearer than buying separately.
-    const deal = Math.floor((sepItems * 0.9) / step) * step;
+    const deal = tidy(Math.floor((sepItems * 0.9) / step + 1e-9) * step);
     if (deal >= beRound) {
       suggested = deal;
       suggestion = 'discount';
@@ -274,8 +300,10 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
     const part = sepItems > 0 ? price * (x.sep / sepItems) : 0;
     return { name: x.recipe.name, qty: x.qty, cost: x.cost, part, profit: part - part * fee - x.cost };
   });
-  const status: Status =
-    !(price > 0) ? 'none' : profit < 0 ? 'loss' : margin < num(s.targetMargin) - 0.05 ? 'low' : 'ok';
+  const incomplete = items.length < (cb.items ?? []).length || items.some((x) => x.result.empty || x.result.errors > 0);
+  const status: Status = incomplete
+    ? 'incomplete'
+    : !(price > 0) ? 'none' : profit < 0 ? 'loss' : margin < num(s.targetMargin) - 0.05 ? 'low' : 'ok';
   return {
     items, extras, cost, sepItems, suggested, suggestion, price, fee, feeAmt, profit, margin, sepProfit,
     save: sepItems - price,
@@ -398,7 +426,7 @@ export interface MonthlyTarget {
 export function monthlyTarget(book: Book): MonthlyTarget {
   const B = biz(book.settings);
   const openDays = Math.max(1, num(book.settings.openDays) || 26);
-  const priced = book.recipes.map((r) => calcRecipe(book, r)).filter((c) => c.price > 0);
+  const priced = book.recipes.map((r) => calcRecipe(book, r)).filter((c) => c.price > 0 && c.status !== 'incomplete');
   const avgProfit = priced.length ? priced.reduce((a, c) => a + c.profit, 0) / priced.length : NaN;
   const piecesPerMonth = B.month && avgProfit > 0 ? Math.ceil(B.month / (avgProfit + B.monthPc) - 1e-9) : null;
   return {

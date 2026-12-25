@@ -1,9 +1,10 @@
+import { exampleAmount, startingRates } from './currency';
 import type { Book, Ingredient, Settings, UnitId } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
   shop: '',
   category: '',
-  currency: '₱',
+  currency: 'PHP',
   targetMargin: 50,
   roundTo: 5,
   lpgPrice: 1150,
@@ -24,14 +25,15 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
 };
 
-/** Example data shown to new users, same as the web prototype. */
-export function exampleBook(now = Date.now()): Book {
+/** Example data shown to new users, same as the web prototype. Prices are scaled for other currencies. */
+export function exampleBook(now = Date.now(), currency = 'PHP'): Book {
+  const a = (php: number) => exampleAmount(php, currency);
   const I = (
     id: string, name: string, kind: Ingredient['kind'], price: number, qty: number, unit: UnitId,
     yld: number, gPerCup: number | null = null,
-  ): Ingredient => ({ id, name, kind, price, qty, unit, yield: yld, gPerCup, ex: true, history: [{ price, date: now }] });
+  ): Ingredient => ({ id, name, kind, price: a(price), qty, unit, yield: yld, gPerCup, ex: true, history: [{ price: a(price), date: now }] });
   return {
-    settings: structuredClone(DEFAULT_SETTINGS),
+    settings: { ...DEFAULT_SETTINGS, ...startingRates(currency, DEFAULT_SETTINGS) },
     ingredients: [
       I('pork', 'Ground pork', 'ing', 320, 1, 'kg', 100),
       I('singkamas', 'Jicama (singkamas)', 'ing', 60, 1, 'kg', 85),
@@ -59,8 +61,8 @@ export function exampleBook(now = Date.now()): Book {
         ],
         packs: [{ ingId: 'clam', qty: 1 }, { ingId: 'saucecup', qty: 1 }],
         gasMin: 40, laborMin: 120,
-        others: [{ name: 'Electricity (steamer)', amount: 6 }, { name: 'Fare to the market', amount: 4 }],
-        simQty: 30, goal: 5000, mode: 'margin', modeVal: 50, price: 150,
+        others: [{ name: 'Electricity (steamer)', amount: a(6) }, { name: 'Fare to the market', amount: a(4) }],
+        simQty: 30, goal: a(5000), mode: 'margin', modeVal: 50, price: a(150),
         steps: [
           { text: 'Peel and finely chop the jicama, carrots and onion.' },
           { text: 'Mix the pork, chopped vegetables, eggs and soy sauce until sticky.' },
@@ -77,7 +79,7 @@ export function exampleBook(now = Date.now()): Book {
           { ingId: 'vanilla', qty: 1, unit: 'tsp' },
         ],
         packs: [{ ingId: 'llanera', qty: 1 }],
-        gasMin: 50, laborMin: 45, others: [], simQty: 20, goal: 3000, mode: 'margin', modeVal: 50, price: 120,
+        gasMin: 50, laborMin: 45, others: [], simQty: 20, goal: a(3000), mode: 'margin', modeVal: 50, price: a(120),
         steps: [
           { text: 'Melt the sugar in the tins over low heat until golden. Let it set.' },
           { text: 'Mix the egg yolks, condensed milk, evaporated milk and vanilla gently. Strain.' },
@@ -91,8 +93,8 @@ export function exampleBook(now = Date.now()): Book {
       {
         id: 'cb1', name: 'Merienda set', ex: true,
         items: [{ recipeId: 'siomai', qty: 1 }, { recipeId: 'flan', qty: 1 }],
-        extras: [{ name: 'Bottled iced tea', cost: 18 }],
-        price: 250,
+        extras: [{ name: 'Bottled iced tea', cost: a(18) }],
+        price: a(250),
       },
     ],
   };

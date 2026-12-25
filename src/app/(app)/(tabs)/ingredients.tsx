@@ -1,39 +1,60 @@
 import { router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
-import { Button, Card, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Field, LinkRow, Row, Screen, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { costPerBase } from '@/core/costing';
+import type { Ingredient } from '@/core/types';
 import { BASE_LABEL, UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
-import { money, qty } from '@/lib/format';
+import { money, qty, unitMoney } from '@/lib/format';
 
 export default function Ingredients() {
   const { book } = useBook();
+  const [q, setQ] = useState('');
   const cur = book.settings.currency;
-  const sorted = [...book.ingredients].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  const add = () => router.push({ pathname: '/ingredient/[id]', params: { id: 'new' } });
+  const found = book.ingredients
+    .filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const note = (i: Ingredient) => {
+    const cpb = costPerBase(i);
+    return [
+      `per ${qty(i.qty)} ${UNITS[i.unit].label}`,
+      cpb != null ? `${unitMoney(cpb, cur)} per ${BASE_LABEL[UNITS[i.unit].d]}` : '',
+      i.kind === 'ing' && i.yield < 100 ? `${i.yield}% usable` : '',
+    ].filter(Boolean).join(' · ');
+  };
+
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <T kind="title">Ingredients</T>
-        <Button small title="+ New" onPress={() => router.push({ pathname: '/ingredient/[id]', params: { id: 'new' } })} />
+        {book.ingredients.length ? <Button small title="+ New" accessibilityLabel="New ingredient" onPress={add} /> : null}
       </Row>
-      {!sorted.length ? <T muted>Add what you buy: ingredients and packaging, with the price you pay.</T> : null}
-      {sorted.map((i) => {
-        const cpb = costPerBase(i);
+      {!book.ingredients.length ? (
+        <Card style={{ gap: Spacing.md }}>
+          <T kind="h2">Nothing here yet</T>
+          <T muted>Add what you buy, food and packaging, with the price you pay. When a price changes, update it here and every recipe follows.</T>
+          <Button title="Add your first ingredient" onPress={add} />
+        </Card>
+      ) : null}
+      {book.ingredients.length > 6 ? <Field label="Search" value={q} onChangeText={setQ} placeholder="e.g. milk" autoCorrect={false} /> : null}
+      {q.trim() && !found.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
+      {([['ing', 'Food'], ['pack', 'Packaging']] as const).map(([kind, title]) => {
+        const items = found.filter((i) => i.kind === kind);
+        if (!items.length) return null;
         return (
-          <Pressable key={i.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ingredient/[id]', params: { id: i.id } })}>
-            <Card>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <T kind="label" style={{ flex: 1 }}>{i.name}</T>
-                <T kind="label">{money(i.price, cur)}</T>
-              </Row>
-              <T kind="small" muted>
-                {i.kind === 'pack' ? 'Packaging · ' : ''}per {qty(i.qty)} {UNITS[i.unit].label}
-                {cpb != null ? ` · ${money(cpb, cur, cpb < 1 ? 3 : 2)} per ${BASE_LABEL[UNITS[i.unit].d]}` : ''}
-                {i.kind === 'ing' && i.yield < 100 ? ` · ${i.yield}% usable` : ''}
-              </T>
+          <View key={kind} style={{ gap: Spacing.sm }}>
+            <T kind="h2" accessibilityRole="header">{title}</T>
+            <Card style={{ gap: 0, paddingVertical: Spacing.xs }}>
+              {items.map((i, at) => (
+                <LinkRow key={i.id} first={!at} title={i.name} note={note(i)} value={money(i.price, cur)} onPress={() => router.push({ pathname: '/ingredient/[id]', params: { id: i.id } })} />
+              ))}
             </Card>
-          </Pressable>
+          </View>
         );
       })}
     </Screen>

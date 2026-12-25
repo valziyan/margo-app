@@ -1,19 +1,22 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { useUndo } from '@/components/undo';
 import { Button, Card, Chip, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { calcRecipe, monthlyTarget } from '@/core/costing';
 import { useAccount } from '@/data/account';
-import { useBook } from '@/data/book';
-import { money, pct } from '@/lib/format';
+import { newId, useBook } from '@/data/book';
+import { money, pct, price } from '@/lib/format';
 
 export default function Home() {
-  const { book, saveRecipe, pending } = useBook();
+  const { book, saveRecipe, saveSettings, pending } = useBook();
+  const undo = useUndo();
   const { businesses } = useAccount();
   const cur = book.settings.currency;
   const rows = book.recipes.map((r) => ({ r, c: calcRecipe(book, r) }));
-  const flagged = rows.filter((x) => x.c.status === 'loss' || x.c.status === 'low');
+  const flagged = rows.filter((x) => x.c.status === 'loss' || x.c.status === 'low' || x.c.status === 'incomplete');
+  const noRates = !book.settings.lpgPrice && !book.settings.wageDay;
   const target = monthlyTarget(book);
 
   return (
@@ -23,6 +26,7 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel="Switch business"
           accessibilityHint={businesses.length > 1 ? `You have ${businesses.length} businesses` : 'Add another business'}
+          style={{ minHeight: 44, justifyContent: 'center' }}
           onPress={() => router.push('/businesses')}>
           <T kind="title">{book.settings.shop || 'Your shop'} ▾</T>
         </Pressable>
@@ -30,28 +34,53 @@ export default function Home() {
       </View>
 
       {!rows.length ? (
-        <Card>
+        <Card style={{ gap: Spacing.md }}>
           <T kind="h2">Make your first recipe</T>
           <T muted>Add ingredients, packaging and costs, and Margo suggests the right price.</T>
-          <Button title="Go to Recipes" onPress={() => router.navigate('/recipes')} />
+          <Button title="Make a recipe" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: newId(), isNew: '1' } })} />
+        </Card>
+      ) : null}
+
+      {!book.settings.ratesChecked ? (
+        <Card style={{ gap: Spacing.md }}>
+          <T kind="h2">{noRates ? 'Add your gas, wages and bills' : 'Check your gas, wages and bills'}</T>
+          <T muted>
+            {noRates
+              ? 'They are at zero now, so your costs look lower than they really are.'
+              : 'Margo started with typical amounts. Change them to yours so every price is right.'}
+          </T>
+          <Button title={noRates ? 'Add them' : 'Check them'} kind={rows.length ? 'primary' : 'secondary'} onPress={() => router.push('/costs')} />
+          <Button kind="plain" title={noRates ? 'I don’t have these costs' : 'They look right'} onPress={() => saveSettings({ ratesChecked: true })} />
         </Card>
       ) : null}
 
       {flagged.length ? (
         <Card>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T kind="h2">Needs attention</T>
-            <Chip status="loss" />
-          </Row>
+          <T kind="h2">Needs attention</T>
           {flagged.map(({ r, c }) => (
             <View key={r.id} style={{ gap: Spacing.sm, paddingVertical: Spacing.sm }}>
-              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })}>
-                <T kind="label">{r.name || 'Untitled'}</T>
+              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={{ minHeight: 44 }}>
+                <Row style={{ alignItems: 'flex-start' }}>
+                  <T kind="label" style={{ flex: 1 }}>{r.name || 'Untitled recipe'}</T>
+                  <Chip status={c.status} />
+                </Row>
                 <T kind="small" muted>
-                  Margin {pct(c.margin)} at {money(c.price, cur, 0)}. Suggested {money(c.suggested, cur, 0)}.
+                  {c.status === 'incomplete'
+                    ? 'Something in this recipe is missing or can’t be counted. Tap to fix it.'
+                    : `Margin ${pct(c.margin)} at ${price(c.price, cur)}. Suggested ${price(c.suggested, cur)}.`}
                 </T>
               </Pressable>
-              <Button small title={`Set to ${money(c.suggested, cur, 0)}`} onPress={() => saveRecipe({ ...r, price: c.suggested })} />
+              {c.status !== 'incomplete' ? (
+                <Button
+                  small
+                  kind="secondary"
+                  title={`Change price to ${price(c.suggested, cur)}`}
+                  onPress={() => {
+                    saveRecipe({ ...r, price: c.suggested });
+                    undo.show(`${r.name || 'Price'} is now ${price(c.suggested, cur)}`, () => saveRecipe(r));
+                  }}
+                />
+              ) : null}
             </View>
           ))}
         </Card>
@@ -60,13 +89,13 @@ export default function Home() {
       {target.month ? (
         <Card>
           <T kind="h2">Monthly bills</T>
-          <Stat label="Rent, bills and other monthly costs" value={money(target.month, cur, 0)} />
+          <Stat label="Rent, bills and other monthly costs" value={price(target.month, cur)} />
           {target.piecesPerDay != null ? (
             <>
               <T kind="label" style={{ marginTop: Spacing.sm }}>Each selling day</T>
-              <T kind="big">{target.piecesPerDay} pieces</T>
+              <T kind="big">{target.piecesPerDay} {target.piecesPerDay === 1 ? 'piece' : 'pieces'}</T>
               <T kind="small" muted>
-                covers {money(target.billsPerDay, cur, 0)} in bills, based on {target.openDays} selling days. Anything after that is profit.
+                covers {money(target.billsPerDay, cur)} in bills, based on {target.openDays} selling days. Anything after that is profit.
               </T>
             </>
           ) : (

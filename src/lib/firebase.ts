@@ -3,7 +3,7 @@
  * Firestore keeps an offline disk cache and queues writes by default, so the app works at the market
  * with no signal and syncs later. Security rules (firebase/firestore.rules) do the permission checks.
  */
-import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
+import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithCredential, revokeToken, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from '@react-native-firebase/firestore';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -31,21 +31,18 @@ export function watchUser(cb: (u: User | null) => void) {
   return onAuthStateChanged(auth, cb);
 }
 
-/** Returns false when the person closes the Google sheet. */
-export async function signInWithGoogle(): Promise<boolean> {
+/** Null when the person closes the Google sheet. */
+async function googleCredential() {
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
   const res = await GoogleSignin.signIn();
-  if (!isSuccessResponse(res)) return false;
+  if (!isSuccessResponse(res)) return null;
   const token = res.data.idToken;
   if (!token) throw new Error('Google did not return an ID token. Check EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.');
-  await signInWithCredential(auth, GoogleAuthProvider.credential(token));
-  return true;
+  return GoogleAuthProvider.credential(token);
 }
 
-export const appleSignInAvailable = () => Platform.OS === 'ios' && AppleAuthentication.isAvailableAsync();
-
-/** Returns false when the person cancels. */
-export async function signInWithApple(): Promise<boolean> {
+/** Null when the person cancels. */
+async function appleCredential() {
   const raw = Crypto.randomUUID();
   const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
   try {
@@ -54,12 +51,54 @@ export async function signInWithApple(): Promise<boolean> {
       nonce: hashed,
     });
     if (!cred.identityToken) throw new Error('Apple did not return an identity token.');
-    await signInWithCredential(auth, AppleAuthProvider.credential(cred.identityToken, raw));
-    return true;
+    return { credential: AppleAuthProvider.credential(cred.identityToken, raw), code: cred.authorizationCode };
   } catch (e) {
-    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
     throw e;
   }
+}
+
+/** Returns false when the person closes the Google sheet. */
+export async function signInWithGoogle(): Promise<boolean> {
+  const credential = await googleCredential();
+  if (!credential) return false;
+  await signInWithCredential(auth, credential);
+  return true;
+}
+
+export const appleSignInAvailable = () => Platform.OS === 'ios' && AppleAuthentication.isAvailableAsync();
+
+/** Returns false when the person cancels. */
+export async function signInWithApple(): Promise<boolean> {
+  const apple = await appleCredential();
+  if (!apple) return false;
+  await signInWithCredential(auth, apple.credential);
+  return true;
+}
+
+/**
+ * Asks the person to sign in again, which Firebase requires before deleting an account.
+ * Returns false when they cancel. For Apple it also revokes Margo's access, as Apple asks.
+ */
+export async function confirmIdentity(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user) return false;
+  if (user.providerData.some((p) => p?.providerId === 'apple.com')) {
+    const apple = await appleCredential();
+    if (!apple) return false;
+    await reauthenticateWithCredential(user, apple.credential);
+    if (apple.code) await revokeToken(auth, apple.code);
+    return true;
+  }
+  const credential = await googleCredential();
+  if (!credential) return false;
+  await reauthenticateWithCredential(user, credential);
+  return true;
+}
+
+/** Deletes the sign-in itself. Delete the person's data first: the rules need them signed in. */
+export async function deleteSignIn() {
+  if (auth.currentUser) await deleteUser(auth.currentUser);
 }
 
 export async function signOut() {

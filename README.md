@@ -17,10 +17,12 @@ Built with **Expo (React Native) + Firebase**, the same architecture as Upcrew:
 
 - `src/core/` – costing math, types and example data. Pure TypeScript, no React or Firebase, unit tested
   (`src/core/costing.test.ts`). Ported from the web prototype; the tests check the same numbers.
+- `src/core/currency.ts` – the currencies Margo supports, starting amounts for each, and converting a business to another one.
 - `src/data/` – auth state and the Firestore data layer (`BookProvider` / `useBook`).
 - `src/lib/firebase.ts` – Firebase setup and sign-in.
 - `src/app/` – screens (Expo Router). `sign-in`, `(app)/welcome`, tabs `Home`, `Recipes`, `Ingredients`, `Settings`,
-  plus `recipe/[id]` and the `ingredient/[id]` sheet.
+  plus `recipe/[id]`, `combo/[id]`, the settings pages (`costs`, `pricing`, `currency`, `channels`, `delete-account`)
+  and the `ingredient/[id]`, `cost/[id]` and `channel/[id]` sheets.
 - `firebase/firestore.rules` and `firebase/rules-tests/` – rules and their emulator tests.
 
 ### Data layout
