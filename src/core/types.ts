@@ -34,8 +34,6 @@ export interface Settings {
   /** Pieces sold per month, used to spread monthly costs. */
   monthlyUnits: number;
   openDays: number;
-  /** App colors. Light is the default; 'system' follows the phone. */
-  theme?: 'light' | 'dark' | 'system';
   costs: BusinessCost[];
   channels: SalesChannel[];
 }
@@ -147,6 +145,16 @@ export interface Book {
   ingredients: Ingredient[];
   recipes: Recipe[];
   combos: Combo[];
+}
+
+/** App colors, chosen per person. Light is the default; 'system' follows the phone. */
+export type ThemeChoice = 'light' | 'dark' | 'system';
+
+/** One business the person runs. Each has its own settings and lists. */
+export interface BusinessInfo {
+  id: string;
+  name: string;
+  onboarded: boolean;
 }
 
 export type Status = 'ok' | 'low' | 'loss' | 'none';

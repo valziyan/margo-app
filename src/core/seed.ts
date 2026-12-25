@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS: Settings = {
   wageHours: 8,
   monthlyUnits: 600,
   openDays: 26,
-  theme: 'light',
   costs: [
     { id: 'c1', name: 'Stall or space rent', amount: 1500, type: 'month', on: true },
     { id: 'c2', name: 'Internet and phone load', amount: 500, type: 'month', on: true },

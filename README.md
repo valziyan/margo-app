@@ -26,10 +26,13 @@ Built with **Expo (React Native) + Firebase**, the same architecture as Upcrew:
 ### Data layout
 
 ```
-users/{uid}                     settings, onboarded
-users/{uid}/ingredients/{id}
-users/{uid}/recipes/{id}
-users/{uid}/combos/{id}
+users/{uid}                                     activeBusiness, theme
+users/{uid}/businesses/{bid}                    settings, onboarded
+users/{uid}/businesses/{bid}/ingredients/{id}
+users/{uid}/businesses/{bid}/recipes/{id}
+users/{uid}/businesses/{bid}/combos/{id}
+
+A person can have several businesses (for example "Personal" and "Business A"). Each one keeps its own settings, business costs, ingredients, recipes and combos. The first one is created automatically with the id `main`; the account doc remembers which one is open.
 ```
 
 ## One-time setup

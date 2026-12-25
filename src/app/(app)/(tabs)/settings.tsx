@@ -1,22 +1,28 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button, Card, Field, Row, Screen, T, Toggle } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { num } from '@/core/costing';
-import type { BusinessCost, Settings } from '@/core/types';
+import type { BusinessCost, Settings, ThemeChoice } from '@/core/types';
+import { useAccount } from '@/data/account';
 import { useAuth } from '@/data/auth';
 import { newId, useBook } from '@/data/book';
 import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/firebase';
 
-const THEMES: [NonNullable<Settings['theme']>, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Auto']];
+import { Initial } from '../businesses';
+
+const THEMES: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], ['system', 'Auto']];
 
 const COST_TYPES: Record<BusinessCost['type'], string> = { month: 'per month', batch: 'per batch', piece: 'per piece', pct: '% of price' };
 
 export default function SettingsScreen() {
   const { user } = useAuth();
   const { book, saveSettings } = useBook();
+  const { theme, setTheme, businesses, activeId, switchTo, deleteBusiness } = useAccount();
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const s = book.settings;
   const cur = s.currency;
   const t = useTheme();
@@ -32,16 +38,50 @@ export default function SettingsScreen() {
       <T kind="title">Settings</T>
 
       <Card style={{ gap: Spacing.md }}>
+        <T kind="h2">Your businesses</T>
+        <T kind="small" muted>Each business has its own costs, ingredients and recipes. The settings below are for the one that is open.</T>
+        {businesses.map((b) => {
+          const on = b.id === activeId;
+          const asking = confirmDel === b.id;
+          return (
+            <View key={b.id} style={{ gap: Spacing.sm }}>
+              <Row style={{ gap: Spacing.md }}>
+                <Initial name={b.name} on={on} />
+                <View style={{ flex: 1 }}>
+                  <T kind="label">{b.name}</T>
+                  <T kind="small" muted>{on ? 'Open now' : b.onboarded ? '' : 'Setup not finished'}</T>
+                </View>
+                {!on ? <Button small kind="secondary" title="Open" onPress={() => switchTo(b.id)} /> : null}
+                {businesses.length > 1 ? (
+                  <Button small kind="secondary" title="Delete" onPress={() => setConfirmDel(asking ? null : b.id)} />
+                ) : null}
+              </Row>
+              {asking ? (
+                <View style={{ gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: t.badBg }}>
+                  <T kind="small">Delete {b.name} with all its ingredients, recipes and combos? This can’t be undone.</T>
+                  <Row style={{ gap: Spacing.sm }}>
+                    <Button small title="Delete it" onPress={() => { setConfirmDel(null); deleteBusiness(b.id).catch((e) => console.warn('[margo] delete failed', e)); }} />
+                    <Button small kind="secondary" title="Keep it" onPress={() => setConfirmDel(null)} />
+                  </Row>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+        <Button kind="secondary" title="+ Add a business" onPress={() => router.push('/business-new')} />
+      </Card>
+
+      <Card style={{ gap: Spacing.md }}>
         <T kind="h2">Appearance</T>
         <View style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: t.field, borderRadius: Radius.md, padding: 4 }}>
           {THEMES.map(([key, label]) => {
-            const on = (s.theme ?? 'light') === key;
+            const on = theme === key;
             return (
               <Pressable
                 key={key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                onPress={() => saveSettings({ theme: key })}
+                onPress={() => setTheme(key)}
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: on ? t.ink : 'transparent' }}>
                 <T style={{ fontFamily: Fonts.bodyBlack, color: on ? t.card : t.ink }}>{label}</T>
               </Pressable>
