@@ -15,7 +15,11 @@ export function amountText(n: number, currency: string, dp = currencyOf(currency
 /** A cost or total, with the currency's usual decimals. */
 export function money(n: number, currency: string, dp?: number): string {
   if (!Number.isFinite(n)) return '–';
-  return `${n < 0 ? '−' : ''}${symbolOf(currency)}${amountText(n, currency, dp)}`;
+  const abs = Math.abs(n);
+  // A tiny cost must not read as free.
+  const tiny = dp == null && abs > 0 && abs < 0.5 / 10 ** currencyOf(currency).dp;
+  const digits = tiny ? Math.min(12, 2 - Math.floor(Math.log10(abs))) : dp;
+  return `${n < 0 ? '−' : ''}${symbolOf(currency)}${amountText(n, currency, digits)}`;
 }
 
 /** A selling price: ₱150 stays whole, $2.50 keeps its cents. */

@@ -34,10 +34,16 @@ service cloud.firestore {
         && (!('theme' in d) || d.theme in ['light', 'dark', 'system']);
     }
 
+    function validSettings(s) {
+      return s.get('ratesChecked', false) is bool
+        && shortText(s.get('currency', ''), 8);
+    }
+
     function validBusiness() {
       return onlyKeys(['settings', 'onboarded', 'createdAt', 'updatedAt'])
         && (!('onboarded' in request.resource.data) || request.resource.data.onboarded is bool)
-        && (!('settings' in request.resource.data) || request.resource.data.settings is map);
+        && (!('settings' in request.resource.data) || request.resource.data.settings is map)
+        && validSettings(request.resource.data.get('settings', {}));
     }
 
     function validIngredient() {

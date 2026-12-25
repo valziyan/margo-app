@@ -5,6 +5,7 @@ import { useUndo } from '@/components/undo';
 import { Button, Choices, Field, NumField, Screen, T } from '@/components/ui';
 import type { BusinessCost, CostType } from '@/core/types';
 import { newId, useBook } from '@/data/book';
+import { useAutosave } from '@/hooks/use-autosave';
 import { symbolOf } from '@/lib/format';
 
 const TYPES: { key: CostType; label: string; note: string }[] = [
@@ -20,15 +21,21 @@ export default function CostForm() {
   const undo = useUndo();
   const costs = book.settings.costs;
   const existing = costs.find((c) => c.id === id);
-  const [d, setD] = useState<BusinessCost>(() => existing ?? { id: newId(), name: '', amount: 0, type: 'month', on: true });
+  const [start] = useState<BusinessCost>(() => existing ?? { id: newId(), name: '', amount: 0, type: 'month', on: true });
+  const [d, setD] = useState(start);
   const [tried, setTried] = useState(false);
   const pct = d.type === 'pct';
 
-  const save = () => {
+  const next = { ...d, name: d.name.trim(), amount: pct ? Math.min(90, d.amount) : d.amount };
+
+  // Changes to an existing one save as they are typed. A new one is added only with the button.
+  const changed = !!existing && !!d.name.trim() && d !== start;
+  const stopSaving = useAutosave(changed ? d : undefined, () => saveSettings({ costs: costs.map((c) => (c.id === id ? next : c)) }));
+
+  const done = () => {
     setTried(true);
     if (!d.name.trim()) return;
-    const next = { ...d, name: d.name.trim(), amount: pct ? Math.min(90, d.amount) : d.amount };
-    saveSettings({ costs: existing ? costs.map((c) => (c.id === id ? next : c)) : [...costs, next] });
+    if (!existing) saveSettings({ costs: [...costs, next] });
     router.back();
   };
 
@@ -40,12 +47,13 @@ export default function CostForm() {
       <Choices label="You pay it" options={TYPES} value={d.type} onChange={(type) => setD({ ...d, type })} />
       <T kind="small" muted>{TYPES.find((x) => x.key === d.type)!.note}</T>
       <NumField label="Amount" prefix={pct ? undefined : symbolOf(book.settings.currency)} suffix={pct ? '%' : undefined} max={pct ? 90 : undefined} value={d.amount} onChange={(amount) => setD({ ...d, amount })} />
-      <Button title="Save" onPress={save} />
+      <Button title={existing ? 'Done' : 'Add'} onPress={done} />
       {existing ? (
         <Button
           kind="danger"
           title="Delete"
           onPress={() => {
+            stopSaving();
             saveSettings({ costs: costs.filter((c) => c.id !== id) });
             undo.show(`${existing.name} deleted`, () => saveSettings({ costs }));
             router.back();

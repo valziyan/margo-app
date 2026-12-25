@@ -69,6 +69,15 @@ describe('changing currency', () => {
     expect(rateLooksWrong('PHP', 'USD', 0.017)).toBe(true);
   });
 
+  it('keeps the cost of an ingredient priced per gram', () => {
+    const b = exampleBook(0);
+    b.ingredients[0] = { ...b.ingredients[0], price: 0.2, qty: 1, unit: 'g', history: [{ price: 0.2, date: 0 }] };
+    const d = convertBook(b, 'USD', 1 / 58);
+    expect(d.ingredients[0].price).toBeCloseTo(0.2 / 58, 5);
+    expect(d.ingredients[0].history![0].price).toBeGreaterThan(0);
+    expect(money(d.ingredients[0].price, 'USD')).toBe('$0.00345');
+  });
+
   it('converts every amount but not quantities or percents', () => {
     const b = exampleBook(0);
     const d = convertBook(b, 'USD', 1 / 50);

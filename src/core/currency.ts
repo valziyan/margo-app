@@ -85,6 +85,16 @@ export function roundMoney(n: number, code: string): number {
   return Math.round(n * f) / f;
 }
 
+/**
+ * Rounds a cost to cents, but keeps three significant digits of tiny amounts, so an ingredient priced
+ * per gram never becomes free.
+ */
+export function roundCost(n: number, code: string): number {
+  if (!n) return 0;
+  const digits = Math.max(currencyOf(code).dp, 2 - Math.floor(Math.log10(Math.abs(n))));
+  return Number(n.toFixed(Math.min(12, digits)));
+}
+
 /** Whole numbers for examples: two leading digits, so ₱320 becomes $5.50 and not $5.504. */
 export function exampleAmount(php: number, code: string): number {
   if (currencyOf(code).code === 'PHP' || !php) return php;
@@ -132,7 +142,9 @@ export function rateLooksWrong(from: string, to: string, quoted: number): boolea
 /** Moves every amount of money in a business to another currency. Quantities and percents stay. */
 export function convertBook(book: Book, to: string, times: number): Book {
   const code = currencyOf(to).code;
-  const m = (n: number | undefined) => roundMoney((Number(n) || 0) * times, code);
+  const m = (n: number | undefined) => roundCost((Number(n) || 0) * times, code);
+  /** What a customer pays has to be a real amount of cash. */
+  const sell = (n: number | undefined) => roundMoney((Number(n) || 0) * times, code);
   const s = book.settings;
   return {
     settings: {
@@ -148,11 +160,11 @@ export function convertBook(book: Book, to: string, times: number): Book {
     })),
     recipes: book.recipes.map((r) => ({
       ...r,
-      price: m(r.price),
+      price: sell(r.price),
       others: (r.others ?? []).map((o) => ({ ...o, amount: m(o.amount) })),
       ...(r.goal != null ? { goal: m(r.goal) } : {}),
       ...(r.promo?.freeCost != null ? { promo: { ...r.promo, freeCost: m(r.promo.freeCost) } } : {}),
     })),
-    combos: book.combos.map((c) => ({ ...c, price: m(c.price), extras: c.extras.map((e) => ({ ...e, cost: m(e.cost) })) })),
+    combos: book.combos.map((c) => ({ ...c, price: sell(c.price), extras: c.extras.map((e) => ({ ...e, cost: m(e.cost) })) })),
   };
 }

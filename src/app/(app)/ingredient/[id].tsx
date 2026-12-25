@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { blankIngredient, IngredientForm } from '@/components/ingredient-form';
-import { Button, Screen, T } from '@/components/ui';
+import { Screen, T } from '@/components/ui';
 import { usedIn } from '@/core/costing';
 import { useBook } from '@/data/book';
 
@@ -13,7 +13,7 @@ export default function IngredientSheet() {
   const existing = book.ingredients.find((i) => i.id === id);
   const [start] = useState(() => existing ?? blankIngredient());
 
-  const del = () => {
+  const del = (stopSaving: () => void) => {
     if (!existing) return;
     const used = usedIn(book, existing.id);
     Alert.alert(
@@ -23,7 +23,7 @@ export default function IngredientSheet() {
         : 'No recipe uses it. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => { remove('ingredients', existing.id); router.back(); } },
+        { text: 'Delete', style: 'destructive', onPress: () => { stopSaving(); remove('ingredients', existing.id); router.back(); } },
       ],
     );
   };
@@ -31,8 +31,7 @@ export default function IngredientSheet() {
   return (
     <Screen>
       <T kind="h2">{existing ? 'Edit item' : 'New item'}</T>
-      <IngredientForm start={start} isNew={!existing} onSaved={() => router.back()} />
-      {existing ? <Button kind="danger" title="Delete" onPress={del} /> : null}
+      <IngredientForm start={start} isNew={!existing} onSaved={() => router.back()} onDelete={existing ? del : undefined} />
     </Screen>
   );
 }

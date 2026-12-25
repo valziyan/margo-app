@@ -55,6 +55,16 @@ describe('businesses', () => {
     await assertFails(getDoc(doc(ben(), 'users/ana/businesses/main/recipes/x')));
   });
 
+  it('checks the currency and the gas and wages reminder', async () => {
+    const ref = doc(ana(), 'users/ana/businesses/main');
+    await assertSucceeds(setDoc(ref, { settings: { currency: 'USD', ratesChecked: true } }));
+    await assertSucceeds(setDoc(ref, { settings: { currency: 'PHP', ratesChecked: false } }));
+    await assertSucceeds(setDoc(ref, { settings: { ratesChecked: true } }, { merge: true }));
+    await assertFails(setDoc(ref, { settings: { ratesChecked: 'yes' } }));
+    await assertFails(setDoc(ref, { settings: { currency: 5 } }));
+    await assertFails(setDoc(ref, { settings: 'none' }));
+  });
+
   it('refuses unknown business fields', async () => {
     await assertFails(setDoc(doc(ana(), 'users/ana/businesses/main'), { plan: 'pro' }));
     await assertFails(setDoc(doc(ana(), 'users/ana/businesses/main'), { onboarded: 'yes' }));

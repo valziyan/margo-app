@@ -7,6 +7,7 @@ import { num } from '@/core/costing';
 import type { Ingredient } from '@/core/types';
 import { UNIT_ORDER, UNITS } from '@/core/units';
 import { newId, useBook } from '@/data/book';
+import { useAutosave } from '@/hooks/use-autosave';
 import { symbolOf } from '@/lib/format';
 
 export const blankIngredient = (name = '', kind: Ingredient['kind'] = 'ing'): Ingredient => ({
@@ -14,7 +15,7 @@ export const blankIngredient = (name = '', kind: Ingredient['kind'] = 'ing'): In
 });
 
 /** Name, price and pack size of something the person buys. Saves to the book, then calls onSaved. */
-export function IngredientForm({ start, isNew, onSaved, saveLabel = 'Save' }: { start: Ingredient; isNew?: boolean; onSaved: (i: Ingredient) => void; saveLabel?: string }) {
+export function IngredientForm({ start, isNew, onSaved, onDelete, saveLabel = 'Save' }: { start: Ingredient; /** Gets a function that stops unsaved edits from being saved on close. */ onDelete?: (stopSaving: () => void) => void; isNew?: boolean; onSaved: (i: Ingredient) => void; saveLabel?: string }) {
   const { book, saveIngredient } = useBook();
   const [d, setD] = useState(start);
   const [price, setPrice] = useState(isNew && !start.price ? '' : String(start.price));
@@ -33,16 +34,27 @@ export function IngredientForm({ start, isNew, onSaved, saveLabel = 'Save' }: { 
     yld: pack || (num(yld) >= 1 && num(yld) <= 100) ? null : 'Enter a number from 1 to 100.',
   };
 
-  const save = () => {
-    setTried(true);
-    if (Object.values(errors).some(Boolean)) return;
+  const valid = !Object.values(errors).some(Boolean);
+  const build = (): Ingredient => {
     const p = num(price);
     const history = [...(d.history ?? [])];
     if (isNew || start.price !== p) history.push({ price: p, date: Date.now() });
-    const saved: Ingredient = {
+    return {
       ...d, name: d.name.trim(), price: p, qty: num(amount), yield: pack ? 100 : num(yld),
       gPerCup: !pack && dim !== 'c' && num(perCup) > 0 ? num(perCup) : null, history: history.slice(-50),
     };
+  };
+  const changed =
+    d !== start || num(price) !== start.price || num(amount) !== start.qty || num(yld) !== start.yield || num(perCup) !== num(start.gPerCup);
+  // Closing the page without pressing Save keeps edits to an existing item. It saves once, so the
+  // price history gets one entry and not one for every key typed.
+  const stopSaving = useAutosave(!isNew && valid && changed ? { save: () => saveIngredient(build()) } : undefined, (x) => x.save(), true);
+
+  const save = () => {
+    setTried(true);
+    if (!valid) return;
+    const saved = build();
+    stopSaving();
     saveIngredient(saved);
     onSaved(saved);
   };
@@ -67,8 +79,9 @@ export function IngredientForm({ start, isNew, onSaved, saveLabel = 'Save' }: { 
       {!pack && dim !== 'c' ? (
         <Field label="Grams in one cup (optional)" hint="Only needed if you buy it by weight but measure it in cups or spoons, or the other way around." suffix="g" keyboardType="decimal-pad" value={perCup} onChangeText={setPerCup} />
       ) : null}
-      {tried && Object.values(errors).some(Boolean) ? <T kind="small" muted>Fill in the fields marked above to save.</T> : null}
+      {tried && !valid ? <T kind="small" muted>Fill in the fields marked above to save.</T> : null}
       <Button title={saveLabel} onPress={save} />
+      {onDelete ? <Button kind="danger" title="Delete" onPress={() => onDelete(stopSaving)} /> : null}
     </View>
   );
 }
