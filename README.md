@@ -45,7 +45,7 @@ A person can have several businesses (for example "Personal" and "Business A"). 
    - Add an **iOS app** (bundle ID `com.valziyan.margo`) and an **Android app** (package `com.valziyan.margo`,
      plus the SHA-1 of your debug key and of the EAS signing key). Download `GoogleService-Info.plist` and
      `google-services.json` into the project root. They are git-ignored.
-2. **EAS**: `npx eas-cli@latest init`, then upload both Firebase files as *file* environment variables
+2. **EAS** (project `@valziyans-team/margo`): upload both Firebase files as *file* environment variables
    `GOOGLE_SERVICE_INFO_PLIST` and `GOOGLE_SERVICES_JSON`, and add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 3. **Apple**: turn on *Sign in with Apple* for the app ID.
 4. **GitHub** (for rule deploys from `main`): add secrets `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT`
