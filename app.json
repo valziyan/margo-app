@@ -45,6 +45,9 @@
       [
         "expo-build-properties",
         {
+          "android": {
+            "kotlinVersion": "2.3.21"
+          },
           "ios": {
             "useFrameworks": "static",
             "buildReactNativeFromSource": true
