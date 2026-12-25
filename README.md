@@ -39,14 +39,14 @@ A person can have several businesses (for example "Personal" and "Business A"). 
 
 ## One-time setup
 
-1. **Firebase project** (Blaze plan, with a budget alert):
+1. **Firebase project** (`margo-da2d4`, on the free Spark plan; backups need Blaze):
    - Create Firestore in **Native mode, location `asia-southeast1`**.
    - Authentication: enable **Google** and **Apple**.
    - Add an **iOS app** (bundle ID `com.valziyan.margo`) and an **Android app** (package `com.valziyan.margo`,
      plus the SHA-1 of your debug key and of the EAS signing key). Download `GoogleService-Info.plist` and
      `google-services.json` into the project root. They are git-ignored.
-2. **EAS**: `npx eas-cli@latest init`, then upload both Firebase files as *file* environment variables
-   `GOOGLE_SERVICE_INFO_PLIST` and `GOOGLE_SERVICES_JSON`, and add `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+2. **EAS** (project `@valziyans-team/margo`): upload both Firebase files as *file* environment variables
+   `GOOGLE_SERVICE_INFO_PLIST` and `GOOGLE_SERVICES_JSON`. The Google web client ID is already in `eas.json`.
 3. **Apple**: turn on *Sign in with Apple* for the app ID.
 4. **GitHub** (for rule deploys from `main`): add secrets `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT`
    (JSON key with *Firebase Rules Admin* and *Cloud Datastore Index Admin*), then set the repository variable

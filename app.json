@@ -2,6 +2,7 @@
   "expo": {
     "name": "Margo",
     "slug": "margo",
+    "owner": "valziyans-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -39,6 +40,7 @@
       ],
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
+      "@react-native-firebase/crashlytics",
       "@react-native-google-signin/google-signin",
       [
         "expo-build-properties",
@@ -59,6 +61,11 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bbb600b8-c13a-4463-bee8-bb6222c5e5db"
+      }
+    }
   }
 }

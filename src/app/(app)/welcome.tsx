@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS } from '@/core/seed';
 import { useAccount } from '@/data/account';
 import { useBook } from '@/data/book';
 import { marginWords } from '@/lib/format';
+import { reportError } from '@/lib/report';
 
 /** First run: shop name, currency and target margin, then start with examples or blank. */
 export default function Welcome() {
@@ -64,7 +65,7 @@ export default function Welcome() {
       <Button title="Start with examples" onPress={() => start(true)} />
       <Button title="Start with a blank list" kind="secondary" onPress={() => start(false)} />
       {canCancel ? (
-        <Button title="Cancel, don’t add it" kind="plain" onPress={() => deleteBusiness(activeId).catch((e) => console.warn('[margo] cancel failed', e))} />
+        <Button title="Cancel, don’t add it" kind="plain" onPress={() => deleteBusiness(activeId).catch((e) => reportError('cancel business failed', e))} />
       ) : null}
       <T kind="small" muted>You can change all of this later in Settings, and delete the examples any time.</T>
       {picking ? (

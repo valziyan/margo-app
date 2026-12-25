@@ -7,6 +7,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { appleSignInAvailable, signInWithApple, signInWithGoogle } from '@/lib/firebase';
+import { reportError } from '@/lib/report';
 
 export default function SignIn() {
   const t = useTheme();
@@ -23,6 +24,7 @@ export default function SignIn() {
     try {
       await fn();
     } catch (e) {
+      reportError('sign in failed', e);
       Alert.alert("Couldn't sign in", e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setBusy(false);
