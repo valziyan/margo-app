@@ -11,6 +11,7 @@ import { useAuth } from '@/data/auth';
 import { useBook } from '@/data/book';
 import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/firebase';
+import { reportError } from '@/lib/report';
 
 import { Initial } from '../businesses';
 
@@ -60,7 +61,7 @@ export default function SettingsScreen() {
                 <View style={{ gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, backgroundColor: t.badBg }}>
                   <T kind="small">Delete {b.name} with all its ingredients, recipes and combos? This can’t be undone.</T>
                   <Row style={{ gap: Spacing.sm }}>
-                    <Button small kind="danger" title="Delete it" onPress={() => { setConfirmDel(null); deleteBusiness(b.id).catch((e) => console.warn('[margo] delete failed', e)); }} />
+                    <Button small kind="danger" title="Delete it" onPress={() => { setConfirmDel(null); deleteBusiness(b.id).catch((e) => reportError('delete business failed', e)); }} />
                     <Button small kind="secondary" title="Keep it" onPress={() => setConfirmDel(null)} />
                   </Row>
                 </View>

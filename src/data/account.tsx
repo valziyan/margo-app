@@ -24,6 +24,7 @@ import { startingRates } from '@/core/currency';
 import { commitInChunks, type Batch } from '@/data/batch';
 import { applyTheme } from '@/lib/appearance';
 import { confirmIdentity, db, deleteSignIn } from '@/lib/firebase';
+import { reportError } from '@/lib/report';
 
 export const FIRST_BUSINESS_ID = 'main';
 const KINDS = ['ingredients', 'recipes', 'combos'] as const;
@@ -45,7 +46,7 @@ interface AccountState {
 }
 
 const AccountContext = createContext<AccountState | null>(null);
-const report = (e: unknown) => console.warn('[margo] write failed', e);
+const report = (e: unknown) => reportError('write failed', e);
 const newId = () => 'b' + Math.random().toString(36).slice(2, 10);
 
 /** Deletes everything this person saved. Waits for the server, so it needs a connection. */
@@ -144,7 +145,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
           await deleteAllData(uid);
           await deleteSignIn();
         } catch (e) {
-          console.warn('[margo] account deletion failed', e);
+          reportError('account deletion failed', e);
           setDeleting(false);
           Alert.alert('Your account was not deleted', 'Check your connection and try again. Some of your data may already be gone.');
         }

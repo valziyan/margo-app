@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS, exampleBook } from '@/core/seed';
 import type { Book, Combo, Ingredient, Recipe, Settings } from '@/core/types';
 import { commitInChunks, type Batch } from '@/data/batch';
 import { db } from '@/lib/firebase';
+import { reportError } from '@/lib/report';
 
 type Kind = 'ingredients' | 'recipes' | 'combos';
 
@@ -43,7 +44,7 @@ function clean<T extends { id: string }>(item: T) {
   return JSON.parse(JSON.stringify(rest)) as Omit<T, 'id'>;
 }
 
-const report = (e: unknown) => console.warn('[margo] write failed', e);
+const report = (e: unknown) => reportError('write failed', e);
 
 export function BookProvider({ uid, businessId, children }: { uid: string; businessId: string; children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);

@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/data/auth';
 import { applyTheme } from '@/lib/appearance';
+import '@/lib/report';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
