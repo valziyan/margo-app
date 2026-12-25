@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, costPerBase, monthlyTarget, orderCalc, promoCalc, roundUp, stepTimes, toBase } from './costing';
+import { calcRecipe, comboCalc, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, stepTimes, toBase, usedIn } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
@@ -84,6 +84,71 @@ describe('calcRecipe', () => {
     const none = calcRecipe(b, { ...rec(b, 'siomai'), price: 0 });
     expect(none.status).toBe('none');
     expect(none.breakEven).toBeNull();
+  });
+});
+
+describe('typed numbers', () => {
+  it('reads commas as thousands or as a decimal point', () => {
+    expect(num('1,200')).toBe(1200);
+    expect(num('1,200.50')).toBe(1200.5);
+    expect(num('12,5')).toBe(12.5);
+    expect(num('0,125')).toBe(0.125);
+    expect(num('1.200,50')).toBe(1200.5);
+    expect(num('')).toBe(0);
+  });
+});
+
+describe('incomplete costs', () => {
+  it('names the recipes that use an item', () => {
+    expect(usedIn(book(), 'egg')).toEqual(['Pork Siomai (10 pcs/pack)', 'Leche Flan']);
+    expect(usedIn(book(), 'clam')).toEqual(['Pork Siomai (10 pcs/pack)']);
+  });
+
+  it('never calls a product profitable when an ingredient was deleted', () => {
+    const b = book();
+    b.ingredients = b.ingredients.filter((i) => i.id !== 'pork');
+    const c = calcRecipe(b, rec(b, 'siomai'));
+    expect(c.status).toBe('incomplete');
+    expect(c.errors).toBe(1);
+    expect(monthlyTarget({ ...b, recipes: [rec(b, 'siomai')] }).piecesPerDay).toBeNull();
+  });
+
+  it('counts missing packaging and units that do not convert', () => {
+    const b = book();
+    b.ingredients = b.ingredients.filter((i) => i.id !== 'clam');
+    expect(calcRecipe(b, rec(b, 'siomai')).status).toBe('incomplete');
+    const r = { ...rec(book(), 'siomai'), lines: [{ ingId: 'pork', qty: 1, unit: 'cup' as const }] };
+    expect(calcRecipe(book(), r).status).toBe('incomplete');
+  });
+
+  it('suggests no price for a recipe with nothing in it', () => {
+    const b = book();
+    const r = { ...rec(b, 'siomai'), lines: [], packs: [], others: [], price: 0 };
+    const c = calcRecipe(b, r);
+    expect(c.empty).toBe(true);
+    expect(c.suggested).toBe(0);
+    expect(c.status).toBe('none');
+    expect(calcRecipe(b, { ...r, price: 100 }).status).toBe('incomplete');
+  });
+
+  it('marks a combo incomplete when a product is gone or incomplete', () => {
+    const b = book();
+    b.recipes = b.recipes.filter((r) => r.id !== 'flan');
+    expect(comboCalc(b, b.combos[0]).status).toBe('incomplete');
+  });
+});
+
+describe('small currencies and own targets', () => {
+  it('rounds to cents without float noise', () => {
+    expect(roundUp(2.51, 0.05)).toBe(2.55);
+    expect(roundUp(0.3, 0.1)).toBe(0.3);
+  });
+
+  it('judges a product by the margin set on it, so the suggested price is always good', () => {
+    const b = book();
+    b.settings.targetMargin = 60;
+    const r = rec(b, 'siomai');
+    expect(calcRecipe(b, { ...r, price: calcRecipe(b, r).suggested }).status).toBe('ok');
   });
 });
 

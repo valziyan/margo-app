@@ -22,6 +22,7 @@ export interface SalesChannel {
 export interface Settings {
   shop: string;
   category: string;
+  /** ISO code, e.g. PHP. See currency.ts. */
   currency: string;
   /** Target profit margin in percent. */
   targetMargin: number;
@@ -36,6 +37,8 @@ export interface Settings {
   openDays: number;
   costs: BusinessCost[];
   channels: SalesChannel[];
+  /** False until the person has looked at the gas, wage and bill amounts they started with. */
+  ratesChecked?: boolean;
 }
 
 export interface PricePoint {
@@ -157,4 +160,4 @@ export interface BusinessInfo {
   onboarded: boolean;
 }
 
-export type Status = 'ok' | 'low' | 'loss' | 'none';
+export type Status = 'ok' | 'low' | 'loss' | 'none' | 'incomplete';

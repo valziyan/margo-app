@@ -2,6 +2,7 @@ import { Redirect, Stack, useSegments } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { useAuth } from '@/data/auth';
+import { UndoProvider } from '@/components/undo';
 import { AccountProvider, useAccount } from '@/data/account';
 import { BookProvider, useBook } from '@/data/book';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,14 +36,18 @@ function AppStack() {
   if (!onboarded && !onWelcome) return <Redirect href="/welcome" />;
   if (onboarded && onWelcome) return <Redirect href="/" />;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.page } }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
-      <Stack.Screen name="recipe/[id]" />
-      <Stack.Screen name="ingredient/[id]" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.9] }} />
-      <Stack.Screen name="businesses" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.9] }} />
-      <Stack.Screen name="business-new" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7] }} />
-    </Stack>
+    <UndoProvider>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.page } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="recipe/[id]" />
+        <Stack.Screen name="ingredient/[id]" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.9] }} />
+        <Stack.Screen name="businesses" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.9] }} />
+        <Stack.Screen name="business-new" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7] }} />
+        <Stack.Screen name="cost/[id]" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.9] }} />
+        <Stack.Screen name="channel/[id]" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7] }} />
+      </Stack>
+    </UndoProvider>
   );
 }
 

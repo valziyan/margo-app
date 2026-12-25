@@ -1,32 +1,33 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Card, Field, Screen, T } from '@/components/ui';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
-import { num } from '@/core/costing';
+import { CurrencyList } from '@/components/currency-list';
+import { Sheet } from '@/components/sheet';
+import { Button, Card, Choices, Field, NumField, Screen, T } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { COMMON_CODES, CURRENCIES, currencyOf, startingRates } from '@/core/currency';
+import { DEFAULT_SETTINGS } from '@/core/seed';
 import { useAccount } from '@/data/account';
 import { useBook } from '@/data/book';
-import { useTheme } from '@/hooks/use-theme';
-
-const CURRENCIES: [string, string][] = [
-  ['₱', 'Philippine peso'], ['$', 'US dollar'], ['RM', 'Malaysian ringgit'], ['Rp', 'Indonesian rupiah'],
-  ['฿', 'Thai baht'], ['₫', 'Vietnamese dong'], ['S$', 'Singapore dollar'], ['₹', 'Indian rupee'],
-];
+import { marginWords } from '@/lib/format';
 
 /** First run: shop name, currency and target margin, then start with examples or blank. */
 export default function Welcome() {
-  const t = useTheme();
   const { book, finishOnboarding } = useBook();
   const { businesses, activeId, deleteBusiness } = useAccount();
   // A business added from the switcher can be cancelled; the first one cannot.
   const canCancel = businesses.length > 1;
   const [shop, setShop] = useState(book.settings.shop);
-  const [currency, setCurrency] = useState(book.settings.currency);
-  const [margin, setMargin] = useState(String(book.settings.targetMargin));
+  const [currency, setCurrency] = useState(currencyOf(book.settings.currency).code);
+  const [picking, setPicking] = useState(false);
+  const shown = CURRENCIES.filter((c) => COMMON_CODES.includes(c.code) || c.code === currency);
+  const [margin, setMargin] = useState(book.settings.targetMargin);
 
   const start = (examples: boolean) => {
-    finishOnboarding({ shop: shop.trim(), currency, targetMargin: Math.min(90, Math.max(5, num(margin) || 50)) }, examples);
+    // Gas, wage and rent amounts only make sense in their own currency, so start again when it changes.
+    const rates = currency === book.settings.currency ? {} : startingRates(currency, DEFAULT_SETTINGS);
+    finishOnboarding({ ...rates, shop: shop.trim(), currency, targetMargin: margin }, examples);
     router.replace('/');
   };
 
@@ -37,33 +38,27 @@ export default function Welcome() {
         <T muted>Three quick questions, then you can price your first product.</T>
       </View>
       <Card style={{ gap: Spacing.lg }}>
-        <Field label="Shop name" placeholder="e.g. Ate Lina's Kitchen" value={shop} onChangeText={setShop} />
+        <Field label="Shop name" maxLength={60} placeholder="e.g. Ate Lina's Kitchen" value={shop} onChangeText={setShop} />
         <View style={{ gap: Spacing.sm }}>
           <T kind="label">Currency</T>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
-            {CURRENCIES.map(([sym, name]) => {
-              const on = sym === currency;
-              return (
-                <Pressable
-                  key={sym}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={name}
-                  onPress={() => setCurrency(sym)}
-                  style={{ borderRadius: Radius.pill, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: on ? t.sky : t.field, borderWidth: 2, borderColor: on ? t.skyDeep : t.line }}>
-                  <T style={{ fontFamily: Fonts.bodyBold, color: on ? t.navy : t.ink }}>{sym} {name}</T>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Choices
+            label="Currency"
+            options={shown.map((c) => ({ key: c.code, label: c.symbol === c.code ? c.name : `${c.symbol} ${c.name}`, name: c.name }))}
+            value={currency}
+            onChange={setCurrency}
+          />
+          <Button small kind="plain" title={`More currencies (${CURRENCIES.length}) ›`} onPress={() => setPicking(true)} />
         </View>
-        <Field
+        <NumField
           label="Profit margin you aim for"
-          hint="Most small food sellers aim for 40 to 60%."
-          keyboardType="decimal-pad"
-          value={margin}
-          onChangeText={setMargin}
+          hint={`${marginWords(margin, currency)} Most small food sellers aim for 40 to 60%.`}
           suffix="%"
+          required
+          min={5}
+          max={90}
+          maxNote="90% is the most Margo can use. Costs need the rest."
+          value={margin}
+          onChange={setMargin}
         />
       </Card>
       <Button title="Start with examples" onPress={() => start(true)} />
@@ -72,6 +67,11 @@ export default function Welcome() {
         <Button title="Cancel, don’t add it" kind="plain" onPress={() => deleteBusiness(activeId).catch((e) => console.warn('[margo] cancel failed', e))} />
       ) : null}
       <T kind="small" muted>You can change all of this later in Settings, and delete the examples any time.</T>
+      {picking ? (
+        <Sheet title="Choose a currency" onClose={() => setPicking(false)}>
+          <CurrencyList value={currency} onPick={(code) => { setCurrency(code); setPicking(false); }} />
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }
