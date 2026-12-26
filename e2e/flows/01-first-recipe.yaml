@@ -1,0 +1,24 @@
+# A new seller signs in, starts with a blank list and names a first recipe.
+appId: com.valziyan.margo
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Test sign-in
+    timeout: 60000
+- tapOn: Test sign-in
+- extendedWaitUntil:
+    visible: Welcome to Margo
+    timeout: 30000
+- scrollUntilVisible:
+    element: Start with a blank list
+- tapOn: Start with a blank list
+- extendedWaitUntil:
+    visible: Make a recipe
+    timeout: 20000
+- tapOn: Make a recipe
+- tapOn: Product name
+- inputText: Chicken adobo
+- waitForAnimationToEnd
+- assertVisible: Chicken adobo
+- takeScreenshot: 01-typed
