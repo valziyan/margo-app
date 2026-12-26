@@ -52,7 +52,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Money is shown with `money()` (costs) or `price()` (selling prices) from `src/lib/format.ts`, never by joining a symbol and a number.
   `settings.currency` is an ISO code, one per business.
 - Editing screens save through `useAutosave`, so going back never loses typing. One-tap changes offer `useUndo`.
-- Tests, from fastest to most real. Fix a bug by first writing the test that fails because of it, at the lowest level that can show it.
+- **Tests**, from fastest to most real. Fix a bug by first writing the test that fails because of it, at the lowest level that can show it.
   1. `npm run test:unit`: math and currencies in `src/core/`.
   2. `npm run test:screens`: the whole app in memory (`tests/screens/`), written as what a person taps and types. `tests/fake-firestore.ts`
      stands in for Firestore. When the real one behaves differently, make the stand-in copy it.

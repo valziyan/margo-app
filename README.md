@@ -70,7 +70,7 @@ Local emulators instead of the real project: `npm run emulators` and set `EXPO_P
 ```bash
 npm run lint
 npm run typecheck
-npm test              # costing math
+npm test              # costing math, then every screen in memory (see "Tests" in AGENTS.md)
 npm run test:rules    # Firestore rules on the emulator (needs Java 21)
 ```
 
