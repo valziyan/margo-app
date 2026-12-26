@@ -17,7 +17,7 @@ appId: com.valziyan.margo
     timeout: 3000
 - assertVisible: Chicken adobo
 - hideKeyboard
-- tapOn: + Add ingredient
+- tapOn: \+ Add ingredient
 - tapOn: Search
 - inputText: Chicken
 - tapOn: .*New.*Chicken.*

@@ -61,7 +61,11 @@ const put = (ref: Ref, data: Data, opts?: { merge?: boolean }) => {
 export const firestoreModule = {
   getFirestore: () => ({ path: '' }),
   connectFirestoreEmulator: () => {},
-  doc: (base: { path?: string }, ...parts: string[]) => refOf('doc', base, parts),
+  doc: (base: { path?: string; type?: string }, ...parts: string[]) => {
+    // React Native Firebase 27 really does this, although its types allow it. It closed the app on every save.
+    if (base.type === 'doc') throw new TypeError('undefined is not a function (doc() can’t start from a document)');
+    return refOf('doc', base, parts);
+  },
   collection: (base: { path?: string }, ...parts: string[]) => refOf('collection', base, parts),
   serverTimestamp: () => ({ seconds: 1, nanoseconds: 0 }),
   setDoc: (ref: Ref, data: Data, opts?: { merge?: boolean }) => {

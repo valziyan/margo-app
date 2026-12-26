@@ -22,7 +22,7 @@ for flow in e2e/flows/*.yaml; do
   echo "--- crashes"
   adb logcat -d -b crash -v brief | head -150
   echo "--- app log"
-  grep -E "ReactNativeJS|ReactNative |Firebase|Firestore|E/.*margo|ANR in" "$out/$name.log" | tail -40
+  grep -E "ReactNativeJS|Firestore|ANR in" "$out/$name.log" | tail -40
   echo "--- words on the screen"
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null && adb shell cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60
   if command -v convert > /dev/null; then

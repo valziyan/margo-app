@@ -34,8 +34,8 @@ appId: com.valziyan.margo
 - tapOn: Settings
 - tapOn: Gas, wages and bills.*
 - scrollUntilVisible:
-    element: + Add a cost
-- tapOn: + Add a cost
+    element: \+ Add a cost
+- tapOn: \+ Add a cost
 - tapOn: Name
 - inputText: Permit
 - hideKeyboard

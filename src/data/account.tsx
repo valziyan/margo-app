@@ -11,9 +11,7 @@
  * Each business keeps its own costs, ingredients, recipes and combos, so a seller can run
  * "Home baking" and "Market stall" side by side. Writes are not awaited (they work offline).
  */
-import {
-  collection, doc, getDocs, onSnapshot, serverTimestamp, setDoc,
-} from '@react-native-firebase/firestore';
+import { getDocs, onSnapshot, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Alert } from 'react-native';
@@ -22,12 +20,12 @@ import { DEFAULT_SETTINGS } from '@/core/seed';
 import type { BusinessInfo, Ingredient, Settings, ThemeChoice } from '@/core/types';
 import { startingRates } from '@/core/currency';
 import { commitInChunks, type Batch } from '@/data/batch';
+import { businessDoc, businessList, itemDoc, itemList, KINDS, userDoc } from '@/data/paths';
 import { applyTheme } from '@/lib/appearance';
-import { confirmIdentity, db, deleteSignIn } from '@/lib/firebase';
+import { confirmIdentity, deleteSignIn } from '@/lib/firebase';
 import { reportError } from '@/lib/report';
 
 export const FIRST_BUSINESS_ID = 'main';
-const KINDS = ['ingredients', 'recipes', 'combos'] as const;
 
 interface AccountState {
   ready: boolean;
@@ -51,11 +49,11 @@ const newId = () => 'b' + Math.random().toString(36).slice(2, 10);
 
 /** Deletes everything this person saved. Waits for the server, so it needs a connection. */
 export async function deleteAllData(uid: string) {
-  const userRef = doc(db, 'users', uid);
-  const list = await getDocs(collection(userRef, 'businesses'));
+  const userRef = userDoc(uid);
+  const list = await getDocs(businessList(uid));
   const writes: ((b: Batch) => void)[] = [];
   for (const biz of list.docs) {
-    const snaps = await Promise.all(KINDS.map((kind) => getDocs(collection(biz.ref, kind))));
+    const snaps = await Promise.all(KINDS.map((kind) => getDocs(itemList(uid, biz.id, kind))));
     snaps.forEach((snap) => snap.docs.forEach((d) => writes.push((b) => b.delete(d.ref))));
     writes.push((b) => b.delete(biz.ref));
   }
@@ -73,7 +71,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
   const [businesses, setBusinesses] = useState<BusinessInfo[]>([]);
 
   useEffect(() => {
-    const userRef = doc(db, 'users', uid);
+    const userRef = userDoc(uid);
     const unsubs = [
       onSnapshot(userRef, (snap) => {
         const d = snap.data();
@@ -81,7 +79,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
         setThemeState(d?.theme ?? 'light');
         setUserLoaded(true);
       }),
-      onSnapshot(collection(userRef, 'businesses'), (snap) => {
+      onSnapshot(businessList(uid), (snap) => {
         const list = snap.docs.map((d) => {
           const data = d.data();
           return { id: d.id, name: String(data.settings?.shop ?? '').trim(), onboarded: !!data.onboarded, createdAt: data.createdAt?.toMillis?.() ?? 0 };
@@ -97,7 +95,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
   // A new account gets its first business automatically.
   useEffect(() => {
     if (!listLoaded || businesses.length || deleting) return;
-    setDoc(doc(db, 'users', uid, 'businesses', FIRST_BUSINESS_ID), {
+    setDoc(businessDoc(uid, FIRST_BUSINESS_ID), {
       settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), onboarded: false, createdAt: serverTimestamp(),
     }, { merge: true }).catch(report);
   }, [uid, listLoaded, businesses.length, deleting]);
@@ -109,7 +107,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
   useEffect(() => () => applyTheme('light'), []);
 
   const value = useMemo<AccountState>(() => {
-    const userRef = doc(db, 'users', uid);
+    const userRef = userDoc(uid);
     const activeId = businesses.some((b) => b.id === activeBusiness) ? activeBusiness! : (businesses[0]?.id ?? FIRST_BUSINESS_ID);
     const setUser = (patch: Record<string, unknown>) =>
       setDoc(userRef, { ...patch, updatedAt: serverTimestamp() }, { merge: true }).catch(report);
@@ -122,7 +120,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
       switchTo: (id) => setUser({ activeBusiness: id }),
       addBusiness(name, { copyIngredients, base }) {
         const id = newId();
-        const bizRef = doc(userRef, 'businesses', id);
+        const bizRef = businessDoc(uid, id);
         // Same currency and rates as a starting point; the welcome questions let them change it.
         const settings = { ...JSON.parse(JSON.stringify(base)), shop: name.trim(), costs: startingRates(base.currency, DEFAULT_SETTINGS).costs, channels: DEFAULT_SETTINGS.channels, ratesChecked: false };
         // Copies the list already on the phone, so it works offline. Batches hold up to 500 writes,
@@ -131,7 +129,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
           (b) => b.set(bizRef, { settings, onboarded: false, createdAt: serverTimestamp() }),
           ...(copyIngredients ?? []).map((ing) => (b: Batch) => {
             const { id: ingId, ex: _ex, ...rest } = ing;
-            b.set(doc(bizRef, 'ingredients', ingId), JSON.parse(JSON.stringify(rest)));
+            b.set(itemDoc(uid, id, 'ingredients', ingId), JSON.parse(JSON.stringify(rest)));
           }),
           (b) => b.set(userRef, { activeBusiness: id, updatedAt: serverTimestamp() }, { merge: true }),
         ];
@@ -153,12 +151,12 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
       async deleteBusiness(id) {
         const others = businesses.filter((b) => b.id !== id);
         if (!others.length) return;
-        const bizRef = doc(userRef, 'businesses', id);
+        const bizRef = businessDoc(uid, id);
         if (activeId === id) setUser({ activeBusiness: others[0].id });
         // Firestore does not delete subcollections with their parent, so remove each item.
         // Reading the lists is the only wait; the deletes are all queued at once, so they
         // finish together when the phone is back online.
-        const snaps = await Promise.all(KINDS.map((kind) => getDocs(collection(bizRef, kind))));
+        const snaps = await Promise.all(KINDS.map((kind) => getDocs(itemList(uid, id, kind))));
         commitInChunks([
           ...snaps.flatMap((snap) => snap.docs.map((d) => (b: Batch) => b.delete(d.ref))),
           (b) => b.delete(bizRef),

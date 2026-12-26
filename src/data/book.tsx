@@ -5,18 +5,14 @@
  * Reads come from listeners, which serve the offline cache first. Writes are not awaited:
  * Firestore applies them to the cache at once and syncs when the phone is online.
  */
-import {
-  collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc,
-} from '@react-native-firebase/firestore';
+import { deleteDoc, onSnapshot, serverTimestamp, setDoc } from '@react-native-firebase/firestore';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { DEFAULT_SETTINGS, exampleBook } from '@/core/seed';
 import type { Book, Combo, Ingredient, Recipe, Settings } from '@/core/types';
 import { commitInChunks, type Batch } from '@/data/batch';
-import { db } from '@/lib/firebase';
+import { businessDoc, itemDoc, itemList, type Kind } from '@/data/paths';
 import { reportError } from '@/lib/report';
-
-type Kind = 'ingredients' | 'recipes' | 'combos';
 
 interface BookState {
   book: Book;
@@ -56,7 +52,7 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
   const [pendingFlags, setPendingFlags] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const userRef = doc(db, 'users', uid, 'businesses', businessId);
+    const userRef = businessDoc(uid, businessId);
     const mark = (k: keyof typeof loaded) => setLoaded((l) => (l[k] ? l : { ...l, [k]: true }));
     const pend = (k: string, v: boolean) => setPendingFlags((p) => (p[k] === v ? p : { ...p, [k]: v }));
 
@@ -75,7 +71,7 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
           ['combos', setCombos],
         ] as const
       ).map(([kind, set]) =>
-        onSnapshot(collection(userRef, kind), { includeMetadataChanges: true }, (snap) => {
+        onSnapshot(itemList(uid, businessId, kind), { includeMetadataChanges: true }, (snap) => {
           // Each setter takes its own item type; the documents match it by the security rules.
           (set as (v: unknown[]) => void)(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
           pend(kind, snap.metadata.hasPendingWrites);
@@ -87,9 +83,9 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
   }, [uid, businessId]);
 
   const value = useMemo<BookState>(() => {
-    const userRef = doc(db, 'users', uid, 'businesses', businessId);
+    const userRef = businessDoc(uid, businessId);
     const put = (kind: Kind, item: Ingredient | Recipe | Combo) =>
-      setDoc(doc(userRef, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() }).catch(report);
+      setDoc(itemDoc(uid, businessId, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() }).catch(report);
     return {
       book: { settings, ingredients, recipes, combos },
       ready: Object.values(loaded).every(Boolean),
@@ -111,7 +107,7 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
           const have = { ingredients: ingredients, recipes: recipes, combos: combos };
           for (const [kind, items] of [['ingredients', ex.ingredients], ['recipes', ex.recipes], ['combos', ex.combos]] as const) {
             const taken = new Set(have[kind].map((x) => x.id));
-            for (const item of items) if (!taken.has(item.id)) writes.push((b) => b.set(doc(userRef, kind, item.id), clean(item)));
+            for (const item of items) if (!taken.has(item.id)) writes.push((b) => b.set(itemDoc(uid, businessId, kind, item.id), clean(item)));
           }
         }
         commitInChunks(writes).catch(report);
@@ -121,7 +117,7 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
           (b) => b.set(userRef, { settings: JSON.parse(JSON.stringify(next.settings)), updatedAt: serverTimestamp() }, { merge: true }),
           ...(['ingredients', 'recipes', 'combos'] as const).flatMap((kind) =>
             next[kind].map((item) => (b: Batch) => {
-              b.set(doc(userRef, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() });
+              b.set(itemDoc(uid, businessId, kind, item.id), { ...clean(item), updatedAt: serverTimestamp() });
             }),
           ),
         ]).catch(report);
@@ -130,7 +126,7 @@ export function BookProvider({ uid, businessId, children }: { uid: string; busin
       saveRecipe: (r) => put('recipes', r),
       saveCombo: (c) => put('combos', c),
       remove(kind, id) {
-        deleteDoc(doc(userRef, kind, id)).catch(report);
+        deleteDoc(itemDoc(uid, businessId, kind, id)).catch(report);
       },
     };
   }, [uid, businessId, settings, ingredients, recipes, combos, loaded, onboarded, pendingFlags]);
