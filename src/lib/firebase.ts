@@ -3,7 +3,7 @@
  * Firestore keeps an offline disk cache and queues writes by default, so the app works at the market
  * with no signal and syncs later. Security rules (firebase/firestore.rules) do the permission checks.
  */
-import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithCredential, revokeToken, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
+import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithCredential, revokeToken, signInAnonymously, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from '@react-native-firebase/firestore';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -14,7 +14,8 @@ export const auth = getAuth();
 export const db = getFirestore();
 
 // Local emulators for development: set EXPO_PUBLIC_USE_EMULATOR=1 and run `npm run emulators`.
-if (process.env.EXPO_PUBLIC_USE_EMULATOR === '1') {
+export const usingEmulator = process.env.EXPO_PUBLIC_USE_EMULATOR === '1';
+if (usingEmulator) {
   const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
   connectAuthEmulator(auth, `http://${host}:9099`);
   connectFirestoreEmulator(db, host, 8080);
@@ -29,6 +30,13 @@ export type { User };
 
 export function watchUser(cb: (u: User | null) => void) {
   return onAuthStateChanged(auth, cb);
+}
+
+/** Signs in without Google, so automated tests can use the app. Works only on the local emulators. */
+export async function signInForTests(): Promise<boolean> {
+  if (!usingEmulator) return false;
+  await signInAnonymously(auth);
+  return true;
 }
 
 /** Null when the person closes the Google sheet. */
@@ -83,6 +91,7 @@ export async function signInWithApple(): Promise<boolean> {
 export async function confirmIdentity(): Promise<boolean> {
   const user = auth.currentUser;
   if (!user) return false;
+  if (usingEmulator && user.isAnonymous) return true;
   if (user.providerData.some((p) => p?.providerId === 'apple.com')) {
     const apple = await appleCredential();
     if (!apple) return false;

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   app:
-    name: Lint, typecheck and unit tests
+    name: Lint, typecheck, unit and screen tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

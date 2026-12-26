@@ -1,0 +1,46 @@
+# A new seller starts with a blank list, names a first recipe and prices it.
+appId: com.valziyan.margo
+---
+- runFlow: ../parts/sign-in.yaml
+- scrollUntilVisible:
+    element: Start with a blank list
+- tapOn: Start with a blank list
+- extendedWaitUntil:
+    visible: Make a recipe
+    timeout: 20000
+- tapOn: Make a recipe
+- tapOn: Product name
+- inputText: Chicken adobo
+# Longer than the half second before it saves.
+- extendedWaitUntil:
+    notVisible: This never shows
+    timeout: 3000
+- assertVisible: Chicken adobo
+- hideKeyboard
+- tapOn: \+ Add ingredient
+- tapOn: Search
+- inputText: Chicken
+- tapOn: .*New.*Chicken.*
+- tapOn: Price you pay
+- inputText: "200"
+- hideKeyboard
+- scrollUntilVisible:
+    element: Save and continue
+- tapOn: Save and continue
+- tapOn: How much one batch uses
+- inputText: "500"
+- hideKeyboard
+- tapOn: Add to recipe
+- scrollUntilVisible:
+    element: Use ₱.*
+- tapOn: Use ₱.*
+- scrollUntilVisible:
+    element: "Margin"
+# Close the app fully. Everything must still be there.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Recipes
+    timeout: 30000
+- tapOn: Recipes
+- assertVisible: Chicken adobo

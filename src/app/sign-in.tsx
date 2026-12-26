@@ -6,7 +6,7 @@ import { Button, Card, Screen, T } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-import { appleSignInAvailable, signInWithApple, signInWithGoogle } from '@/lib/firebase';
+import { appleSignInAvailable, signInForTests, signInWithApple, signInWithGoogle, usingEmulator } from '@/lib/firebase';
 import { reportError } from '@/lib/report';
 
 export default function SignIn() {
@@ -41,6 +41,7 @@ export default function SignIn() {
       <Card style={{ gap: Spacing.md }}>
         <T kind="label">Sign in to save your recipes to your account</T>
         <Button title="Continue with Google" onPress={() => run(signInWithGoogle)} disabled={busy} />
+        {usingEmulator ? <Button kind="secondary" title="Test sign-in" onPress={() => run(signInForTests)} disabled={busy} /> : null}
         {apple ? (
           <AppleAuthentication.AppleAuthenticationButton
             buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}

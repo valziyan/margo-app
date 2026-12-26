@@ -1,0 +1,102 @@
+name: Android app test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A demo project that exists only in the local Firebase emulators.
+  GOOGLE_SERVICES_JSON: ./e2e/firebase-demo.json
+  EXPO_PUBLIC_USE_EMULATOR: '1'
+
+jobs:
+  build:
+    name: Build the test app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # Building takes about 15 minutes, so the app is built again only when something in it changed.
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: android/app/build/outputs/apk/release/app-release.apk
+          key: apk-${{ hashFiles('src/**', 'assets/**', 'package-lock.json', 'app.json', 'app.config.ts', 'e2e/firebase-demo.json') }}
+      - uses: actions/setup-node@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          cache-read-only: false
+      # A release build, like the one people install: a crash closes the app here too.
+      - name: Build
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --build-cache --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
+  test:
+    name: Use the app on an Android emulator
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: firebase/rules-tests/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+        working-directory: firebase/rules-tests
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: npm --prefix firebase/rules-tests exec -- firebase emulators:exec --only auth,firestore --project demo-margo --config firebase.json "bash e2e/run.sh app-release.apk"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-output
+          path: e2e-output
+          retention-days: 7

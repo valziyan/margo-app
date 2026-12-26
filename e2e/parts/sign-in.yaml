@@ -1,0 +1,12 @@
+# Opens a fresh copy of the app and signs in as someone new.
+appId: com.valziyan.margo
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Test sign-in
+    timeout: 60000
+- tapOn: Test sign-in
+- extendedWaitUntil:
+    visible: Welcome to Margo
+    timeout: 30000
