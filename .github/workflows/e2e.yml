@@ -22,20 +22,34 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # Building takes about 15 minutes, so the app is built again only when something in it changed.
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: android/app/build/outputs/apk/release/app-release.apk
+          key: apk-${{ hashFiles('src/**', 'assets/**', 'package-lock.json', 'app.json', 'app.config.ts', 'e2e/firebase-demo.json') }}
       - uses: actions/setup-node@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci
-      - run: npx expo prebuild --platform android --no-install
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          cache-read-only: false
       # A release build, like the one people install: a crash closes the app here too.
-      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
-        working-directory: android
+      - name: Build
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --build-cache --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: app

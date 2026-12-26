@@ -1,0 +1,45 @@
+# Starts with the examples, then uses the pages that open as sheets, with the keyboard.
+appId: com.valziyan.margo
+---
+- runFlow: ../parts/sign-in.yaml
+- scrollUntilVisible:
+    element: Start with examples
+- tapOn: Start with examples
+- extendedWaitUntil:
+    visible: Ingredients
+    timeout: 20000
+- tapOn: Ingredients
+- tapOn: New ingredient
+- tapOn: Name
+- inputText: Brown rice
+- tapOn: Price you pay
+- inputText: "60"
+- hideKeyboard
+- scrollUntilVisible:
+    element: Save
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Brown rice.*
+    timeout: 10000
+- tapOn: Recipes
+- tapOn: Leche Flan.*
+- tapOn: Product name
+- eraseText: 20
+- inputText: Ube flan
+- hideKeyboard
+- tapOn: ‹ Recipes
+- extendedWaitUntil:
+    visible: Ube flan.*
+    timeout: 10000
+- tapOn: Settings
+- tapOn: Gas, wages and bills.*
+- scrollUntilVisible:
+    element: + Add a cost
+- tapOn: + Add a cost
+- tapOn: Name
+- inputText: Permit
+- hideKeyboard
+- tapOn: Add
+- extendedWaitUntil:
+    visible: Permit.*
+    timeout: 10000

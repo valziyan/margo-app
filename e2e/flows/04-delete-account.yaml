@@ -1,0 +1,22 @@
+# Dark mode, then deleting the account returns to the sign-in page.
+appId: com.valziyan.margo
+---
+- runFlow: ../parts/sign-in.yaml
+- scrollUntilVisible:
+    element: Start with examples
+- tapOn: Start with examples
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 20000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Dark
+- tapOn: Dark
+- scrollUntilVisible:
+    element: Delete my account
+- tapOn: Delete my account
+- tapOn: I understand that everything will be deleted
+- tapOn: Delete my account
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 30000
