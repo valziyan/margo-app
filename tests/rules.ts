@@ -43,6 +43,24 @@ function problems(fn: string, d: Data): string[] {
   for (const [, key, max] of all(body, /d\.(\w+)\.size\(\) <= (\d+)/g)) test(key, (v) => Array.isArray(v) && size(v) <= +max, `can hold ${max}`);
   for (const [, key, min] of all(body, /d\.(\w+) >= (\d+)/g)) test(key, (v) => typeof v === 'number' && v >= +min, `must be at least ${min}`);
   for (const [, key, max] of all(body, /d\.(\w+) <= (\d+)/g)) test(key, (v) => typeof v === 'number' && v <= +max, `must be at most ${max}`);
+  for (const [, key, type] of all(body, /request\.resource\.data\.(\w+) is (bool|map)/g)) {
+    // The rules allow leaving these out.
+    if (key in d && !isA(d[key], type)) bad.push(`${key} must be a ${type}`);
+  }
+  if (body.includes('validSettings(') && isA(d.settings ?? {}, 'map')) bad.push(...settingsProblems((d.settings ?? {}) as Data));
+  return bad;
+}
+
+const isA = (v: unknown, type: string) => (type === 'bool' ? typeof v === 'boolean' : !!v && typeof v === 'object' && !Array.isArray(v));
+
+/** The checks inside a business's settings, where a missing value is fine. */
+function settingsProblems(s: Data): string[] {
+  const body = bodyOf('validSettings');
+  const bad: string[] = [];
+  for (const [, key] of all(body, /s\.get\('(\w+)', \w+\) is bool/g)) if (key in s && !isA(s[key], 'bool')) bad.push(`settings.${key} must be a bool`);
+  for (const [, key, max] of all(body, /shortText\(s\.get\('(\w+)', ''\), (\d+)\)/g)) {
+    if (key in s && !(typeof s[key] === 'string' && size(s[key]) <= +max)) bad.push(`settings.${key} must be text up to ${max}`);
+  }
   return bad;
 }
 

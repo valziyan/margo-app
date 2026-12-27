@@ -35,6 +35,12 @@ test('the stand-in database refuses what the rules refuse', () => {
   expect(refusal(at, { ...pork, yield: 0 })).toHaveLength(1);
   expect(refusal(at, { ...pork, color: 'red' })).toHaveLength(1);
   expect(refusal('shops/one', {})).toHaveLength(1);
+  const shop = store.get(BIZ);
+  expect(refusal(BIZ, shop)).toEqual([]);
+  expect(refusal(BIZ, { ...shop, onboarded: 'yes' })).toHaveLength(1);
+  expect(refusal(BIZ, { ...shop, settings: 'none' })).toHaveLength(1);
+  expect(refusal(BIZ, { ...shop, settings: { ...shop.settings, currency: 'TOOLONGCODE' } })).toHaveLength(1);
+  expect(refusal(BIZ, { ...shop, settings: { ...shop.settings, ratesChecked: 'yes' } })).toHaveLength(1);
 });
 
 test.each([
