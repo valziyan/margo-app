@@ -5,9 +5,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
-import { Button, T } from '@/components/ui';
+import { AddButton, Button, T } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { num, stepTimes } from '@/core/costing';
+import { LIMITS } from '@/core/limits';
 import type { RecipeStep } from '@/core/types';
 import { useTheme } from '@/hooks/use-theme';
 import { qty } from '@/lib/format';
@@ -134,7 +135,7 @@ export function StepsEditor({ steps, gasMin, laborMin, onChange, onRemove, onUse
         </View>
       ) : null}
 
-      <Button small kind="secondary" title="+ Add a step" onPress={() => onChange([...steps, { text: '' }])} />
+      <AddButton count={steps.length} max={LIMITS.steps} small title="+ Add a step" onPress={() => onChange([...steps, { text: '' }])} />
     </View>
   );
 }

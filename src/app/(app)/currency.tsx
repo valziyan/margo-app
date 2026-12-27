@@ -5,7 +5,7 @@ import { CurrencyList } from '@/components/currency-list';
 import { useUndo } from '@/components/undo';
 import { BackBar, Button, Card, Choices, NumField, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { convertBook, currencyOf, multiplier, quotePair, rateLooksWrong } from '@/core/currency';
+import { convertBook, currencyOf, hasTooBig, multiplier, quotePair, rateLooksWrong } from '@/core/currency';
 import { useBook } from '@/data/book';
 import { useTheme } from '@/hooks/use-theme';
 import { price } from '@/lib/format';
@@ -35,6 +35,7 @@ export default function CurrencyScreen() {
   const pair = quotePair(from.code, next.code);
   const times = rate > 0 ? multiplier(from.code, next.code, rate) : 0;
   const after = times ? convertBook(book, next.code, times) : null;
+  const tooBig = !!after && hasTooBig(after);
   const samples = [
     ...book.recipes.filter((r) => r.price > 0).slice(0, 2).map((r) => ({ name: r.name || 'Untitled recipe', was: r.price, now: after?.recipes.find((x) => x.id === r.id)?.price })),
     ...book.ingredients.filter((i) => i.price > 0).slice(0, 2).map((i) => ({ name: i.name, was: i.price, now: after?.ingredients.find((x) => x.id === i.id)?.price })),
@@ -43,7 +44,7 @@ export default function CurrencyScreen() {
   const apply = () => {
     setTried(true);
     if (how === 'convert') {
-      if (!after) return;
+      if (!after || tooBig) return;
       replaceBook(after);
       undo.show(`Prices are now in ${next.name}`, () => replaceBook(book));
     } else {
@@ -74,7 +75,7 @@ export default function CurrencyScreen() {
               suffix={pair.quote}
               value={rate}
               onChange={setRate}
-              error={tried && !rate ? 'Enter the exchange rate.' : null}
+              error={tried && !rate ? 'Enter the exchange rate.' : tooBig ? 'At this rate, one of your prices is too big for Margo. Check the rate.' : null}
             />
             {rateLooksWrong(from.code, next.code, rate) ? (
               <T kind="small" style={{ color: t.low }}>That rate looks unusual. Check it before you continue.</T>

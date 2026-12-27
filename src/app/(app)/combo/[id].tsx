@@ -2,14 +2,18 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
-import { BackBar, BigMoney, Button, Card, Chip, Field, NumField, Row, Screen, Stat, T } from '@/components/ui';
+import { AddButton, BackBar, BigMoney, Button, Card, Chip, Field, NumField, Row, Screen, Stat, T } from '@/components/ui';
 import { Fonts, Spacing } from '@/constants/theme';
 import { comboCalc } from '@/core/costing';
+import { LIMITS } from '@/core/limits';
 import type { Combo } from '@/core/types';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTheme } from '@/hooks/use-theme';
 import { money, pct, price, symbolOf } from '@/lib/format';
+
+/** A new combo is kept only once it holds something worth keeping. */
+const worthSaving = (k: Combo) => !!(k.name.trim() || k.items.length || k.extras.length);
 
 /** Products sold together for one price. */
 export default function ComboScreen() {
@@ -19,7 +23,7 @@ export default function ComboScreen() {
   const saved = book.combos.find((k) => k.id === id);
   const [edited, setDraft] = useState<Combo | undefined>(() => (isNew && !saved ? { id, name: '', items: [], extras: [], price: 0 } : undefined));
   const draft = edited ?? saved;
-  const stopSaving = useAutosave(edited && (saved || edited.name.trim() || edited.items.length) ? edited : undefined, saveCombo);
+  const stopSaving = useAutosave(edited && (saved || worthSaving(edited)) ? edited : undefined, saveCombo);
 
   if (!draft) {
     return (
@@ -75,10 +79,11 @@ export default function ComboScreen() {
               <T style={{ flex: 1, fontFamily: n ? Fonts.bodyBold : Fonts.body }}>{name}</T>
               <Step glyph="−" label={`One less ${name}`} disabled={!n} onPress={() => setCount(r.id, n - 1)} />
               <T style={{ minWidth: 28, textAlign: 'center', fontFamily: Fonts.bodyBlack }}>{n}</T>
-              <Step glyph="+" label={`One more ${name}`} onPress={() => setCount(r.id, n + 1)} />
+              <Step glyph="+" label={`One more ${name}`} disabled={!n && draft.items.length >= LIMITS.items} onPress={() => setCount(r.id, n + 1)} />
             </Row>
           );
         })}
+        {draft.items.length >= LIMITS.items ? <T kind="small" muted>A combo can hold up to {LIMITS.items} products.</T> : null}
         {missing.length ? (
           <View style={{ gap: Spacing.sm }}>
             <T style={{ color: t.bad }}>{missing.length === 1 ? 'A product' : `${missing.length} products`} in this combo was deleted, so the cost is too low.</T>
@@ -102,7 +107,7 @@ export default function ComboScreen() {
             </View>
           );
         })}
-        <Button kind="secondary" title="+ Add an extra" onPress={() => set({ extras: [...draft.extras, { name: '', cost: 0 }] })} />
+        <AddButton count={draft.extras.length} max={LIMITS.extras} title="+ Add an extra" onPress={() => set({ extras: [...draft.extras, { name: '', cost: 0 }] })} />
       </Card>
 
       <Card style={{ gap: Spacing.md }}>

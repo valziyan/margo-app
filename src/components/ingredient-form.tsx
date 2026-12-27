@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Choices, Field, Row, T, Toggle } from '@/components/ui';
+import { Button, Choices, Field, Row, T, Toggle, tooMuch } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { num } from '@/core/costing';
+import { LIMITS } from '@/core/limits';
 import type { Ingredient } from '@/core/types';
 import { UNIT_ORDER, UNITS } from '@/core/units';
 import { newId, useBook } from '@/data/book';
@@ -27,10 +28,11 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, saveLabel = 'S
   const pack = d.kind === 'pack';
   const dim = UNITS[d.unit].d;
   const units = UNIT_ORDER.filter((u) => !pack || UNITS[u].d === 'c');
+  const big = (v: string) => (num(v) > LIMITS.amount ? tooMuch(LIMITS.amount) : null);
   const errors = {
     name: d.name.trim() ? null : 'Give it a name.',
-    price: price.trim() && num(price) >= 0 ? null : 'Enter the price you pay.',
-    amount: num(amount) > 0 ? null : 'Enter how much you get.',
+    price: price.trim() && num(price) >= 0 ? big(price) : 'Enter the price you pay.',
+    amount: num(amount) > 0 ? big(amount) : 'Enter how much you get.',
     yld: pack || (num(yld) >= 1 && num(yld) <= 100) ? null : 'Enter a number from 1 to 100.',
   };
 

@@ -48,6 +48,8 @@ Docs: https://docs.expo.dev/eas/index.md
   `firebase/firestore.rules` and a test in `firebase/rules-tests/rules.test.js`.
 - Get every Firestore document and list from `src/data/paths.ts`. Don't pass a document to `doc()`: React Native Firebase throws,
   although its types allow it.
+- A refused save is lost, so stop people before it. Limits are in `src/core/limits.ts` and must match `firebase/firestore.rules`
+  (a test compares them). Add rows to a list with `AddButton`, which stops at the limit.
 - Don't `await` Firestore writes in UI code: they resolve only once the server confirms, which never happens offline.
 - Money is shown with `money()` (costs) or `price()` (selling prices) from `src/lib/format.ts`, never by joining a symbol and a number.
   `settings.currency` is an ISO code, one per business.
@@ -55,7 +57,8 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Tests**, from fastest to most real. Fix a bug by first writing the test that fails because of it, at the lowest level that can show it.
   1. `npm run test:unit`: math and currencies in `src/core/`.
   2. `npm run test:screens`: the whole app in memory (`tests/screens/`), written as what a person taps and types. `tests/fake-firestore.ts`
-     stands in for Firestore. When the real one behaves differently, make the stand-in copy it.
+     stands in for Firestore. When the real one behaves differently, make the stand-in copy it. It reads `firebase/firestore.rules`
+     and fails any test whose save the rules would refuse.
   3. `npm run test:rules`: `firebase/firestore.rules` on the Firestore emulator.
   4. `e2e/flows/`: the release app on an Android emulator with local Firebase, run by GitHub on every pull request. Add a flow only for
      something the levels above can't show, such as native modules, the keyboard, or offline use.
