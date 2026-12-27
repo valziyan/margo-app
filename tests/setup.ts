@@ -5,3 +5,9 @@ jest.mock('@react-native-google-signin/google-signin', () => require('./fake-aut
 jest.mock('@react-native-firebase/crashlytics', () => ({ getCrashlytics: () => ({}), recordError: jest.fn() }));
 // Fonts load natively; the tests don't need them.
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: () => [true, null] }));
+
+// Whatever a test does, the real database has to accept what the app saved.
+afterEach(() => {
+  const { refused } = require('./fake-firestore');
+  expect(refused.splice(0)).toEqual([]);
+});

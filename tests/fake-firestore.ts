@@ -1,7 +1,10 @@
 /**
  * An in-memory Firestore with the parts Margo uses. Like the real one it applies writes at once,
- * tells listeners about them, merges maps, and refuses undefined values.
+ * tells listeners about them, merges maps, and refuses undefined values. It also refuses what
+ * firebase/firestore.rules refuses, and tests/setup.ts fails any test where that happens by surprise.
  */
+import { refusal } from './rules';
+
 type Data = Record<string, unknown>;
 interface Ref { type: 'doc' | 'collection'; path: string; id: string }
 type Snap = ReturnType<typeof snapOf>;
@@ -10,6 +13,8 @@ const docs = new Map<string, Data>();
 const listeners = new Set<() => void>();
 /** Set to make every write fail the way a refused or offline write does. */
 export const faults = { writes: null as Error | null };
+/** Saves the security rules refused in this test. */
+export const refused: string[] = [];
 
 const isMap = (v: unknown): v is Data => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 
@@ -47,9 +52,18 @@ const listOf = (path: string) => {
   return { docs: found.map(snapOf), metadata: { hasPendingWrites: false } };
 };
 
-function apply(op: () => void): Promise<void> {
+/** Runs the writes together. If the rules refuse one, none of them is kept, as in a real batch. */
+function apply(op: () => void, changed: Ref[]): Promise<void> {
   if (faults.writes) return Promise.reject(faults.writes);
+  const before = new Map(docs);
   op();
+  const why = changed.flatMap(({ path }) => (docs.has(path) ? refusal(path, docs.get(path)!).map((w) => `${path}: ${w}`) : []));
+  if (why.length) {
+    docs.clear();
+    before.forEach((v, k) => docs.set(k, v));
+    refused.push(...why);
+    return Promise.reject(new Error(`permission-denied: ${why.join('; ')}`));
+  }
   [...listeners].forEach((l) => l());
   return Promise.resolve();
 }
@@ -70,9 +84,9 @@ export const firestoreModule = {
   serverTimestamp: () => ({ seconds: 1, nanoseconds: 0 }),
   setDoc: (ref: Ref, data: Data, opts?: { merge?: boolean }) => {
     check(data, ref.path);
-    return apply(() => put(ref, data, opts));
+    return apply(() => put(ref, data, opts), [ref]);
   },
-  deleteDoc: (ref: Ref) => apply(() => docs.delete(ref.path)),
+  deleteDoc: (ref: Ref) => apply(() => docs.delete(ref.path), []),
   getDocs: (ref: Ref) => Promise.resolve(listOf(ref.path)),
   onSnapshot: (ref: Ref, ...rest: unknown[]) => {
     const cb = rest.find((x) => typeof x === 'function') as (s: Snap | ReturnType<typeof listOf>) => void;
@@ -83,16 +97,17 @@ export const firestoreModule = {
   },
   writeBatch: () => {
     const ops: (() => void)[] = [];
+    const changed: Ref[] = [];
     return {
-      set: (ref: Ref, data: Data, opts?: { merge?: boolean }) => { check(data, ref.path); ops.push(() => put(ref, data, opts)); },
+      set: (ref: Ref, data: Data, opts?: { merge?: boolean }) => { check(data, ref.path); changed.push(ref); ops.push(() => put(ref, data, opts)); },
       delete: (ref: Ref) => { ops.push(() => docs.delete(ref.path)); },
-      commit: () => apply(() => ops.forEach((o) => o())),
+      commit: () => apply(() => ops.forEach((o) => o()), changed),
     };
   },
 };
 
 export const store = {
-  reset() { docs.clear(); listeners.clear(); faults.writes = null; },
+  reset() { docs.clear(); listeners.clear(); faults.writes = null; refused.length = 0; },
   get: (path: string) => docs.get(path) as any,
   /** Documents directly inside a collection, by id. */
   list: (path: string): Record<string, any> => Object.fromEntries(listOf(path).docs.map((d) => [d.id, d.data()])),

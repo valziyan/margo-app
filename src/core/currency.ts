@@ -2,6 +2,7 @@
  * Currencies Margo supports, and the math for moving a business from one to another.
  * A business keeps one currency (settings.currency, an ISO code); each business can use a different one.
  */
+import { LIMITS } from './limits';
 import type { Book, BusinessCost, Settings } from './types';
 
 export interface Currency {
@@ -137,6 +138,11 @@ export function multiplier(from: string, to: string, quoted: number): number {
 export function rateLooksWrong(from: string, to: string, quoted: number): boolean {
   const { rough } = quotePair(from, to);
   return quoted > 0 && (quoted > rough * 3 || quoted < rough / 3);
+}
+
+/** True when a price is more than the database takes, for example after converting at a mistyped rate. */
+export function hasTooBig(book: Book): boolean {
+  return [...book.ingredients, ...book.recipes, ...book.combos].some((x) => x.price > LIMITS.amount);
 }
 
 /** Moves every amount of money in a business to another currency. Quantities and percents stay. */

@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { LIMITS } from '@/core/limits';
 import type { Status } from '@/core/types';
 import { num, STATUS_LABEL } from '@/core/costing';
 import { useTheme } from '@/hooks/use-theme';
@@ -82,6 +83,17 @@ export function Button({
   );
 }
 
+/** Adds a row to a list. When the list is full it says so, because the database refuses a longer one. */
+export function AddButton({ count, max, ...rest }: Omit<Parameters<typeof Button>[0], 'disabled'> & { count: number; max: number }) {
+  const full = count >= max;
+  return (
+    <>
+      <Button kind="secondary" {...rest} disabled={full} />
+      {full ? <T kind="small" muted>This list can hold up to {max}. Remove one to add another.</T> : null}
+    </>
+  );
+}
+
 export function Chip({ status }: { status: Status }) {
   const t = useTheme();
   const map = { ok: [t.okBg, t.ok], low: [t.lowBg, t.low], loss: [t.badBg, t.bad], none: [t.noneBg, t.muted], incomplete: [t.lowBg, t.low] } as const;
@@ -117,18 +129,21 @@ export function Field({ label, hint, prefix, suffix, error, ...rest }: FieldProp
   );
 }
 
+/** Shown when an amount is more than the database takes. */
+export const tooMuch = (max: number) => `The most you can enter is ${max.toLocaleString('en-US')}.`;
+
 /**
  * A number the person types. It keeps the typed text (such as "12.") until they leave the field.
  * With `required`, an empty field keeps the last good number instead of turning into zero.
  */
 export function NumField({
-  value, onChange, max, min = 0, required, showZero, error, maxNote, ...rest
+  value, onChange, max = LIMITS.amount, min = 0, required, showZero, error, maxNote, ...rest
 }: Omit<FieldProps, 'value' | 'onChange' | 'onChangeText'> & {
   value: number; onChange: (n: number) => void; max?: number; min?: number; required?: boolean; showZero?: boolean; maxNote?: string;
 }) {
   const [text, setText] = useState<string | null>(null);
   const typed = num(text);
-  const over = text != null && max != null && typed > max;
+  const over = text != null && typed > max;
   const missing = text != null && required && typed <= 0;
   const shown = text ?? (value || showZero ? String(value) : '');
   return (
@@ -136,12 +151,12 @@ export function NumField({
       keyboardType="decimal-pad"
       {...rest}
       value={shown}
-      error={error ?? (over ? (maxNote ?? `The most you can enter is ${max}.`) : missing ? `Enter a number. Using ${value} for now.` : null)}
+      error={error ?? (over ? (maxNote ?? tooMuch(max)) : missing ? `Enter a number. Using ${value} for now.` : null)}
       onChangeText={(v) => {
         setText(v);
         const n = num(v);
         if (required && n <= 0) return;
-        onChange(Math.max(n > 0 ? min : 0, max == null ? n : Math.min(max, n)));
+        onChange(Math.max(n > 0 ? min : 0, Math.min(max, n)));
       }}
       onBlur={() => setText(null)}
     />

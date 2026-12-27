@@ -5,9 +5,10 @@ import { Alert, View } from 'react-native';
 import { LineSheet } from '@/components/line-sheet';
 import { StepsEditor } from '@/components/steps-editor';
 import { useUndo } from '@/components/undo';
-import { BackBar, BigMoney, Button, Card, Chip, Field, LinkRow, NumField, Row, Screen, Stat, T } from '@/components/ui';
+import { AddButton, BackBar, BigMoney, Button, Card, Chip, Field, LinkRow, NumField, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { calcRecipe } from '@/core/costing';
+import { LIMITS } from '@/core/limits';
 import type { Recipe } from '@/core/types';
 import { UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
@@ -69,6 +70,8 @@ export default function RecipeScreen() {
     undo.show(`${name} removed`, () =>
       setDraft((d) => {
         const now: unknown[] = [...((d ?? draft)[list] ?? [])];
+        // The person filled the list again after removing this one.
+        if (list !== 'others' && now.length >= LIMITS[list]) return d;
         now.splice(at, 0, rows[at]);
         return { ...(d ?? draft), [list]: now };
       }),
@@ -102,7 +105,7 @@ export default function RecipeScreen() {
           const note = lc?.err === 'missing' ? 'It was deleted. Tap to replace it.' : lc?.err === 'convert' ? 'Tap to add the grams in one cup.' : `${qty(l.qty)} ${UNITS[l.unit].label}`;
           return <LinkRow key={`${l.ingId}-${at}`} bad={!!lc?.err} title={name} note={note} value={lc?.err ? '–' : money(lc?.cost ?? 0, cur)} onPress={() => setEditing({ list: 'lines', at })} />;
         })}
-        <Button kind={draft.lines.length ? 'secondary' : 'primary'} title="+ Add ingredient" onPress={() => setEditing({ list: 'lines', at: null })} />
+        <AddButton count={draft.lines.length} max={LIMITS.lines} kind={draft.lines.length ? 'secondary' : 'primary'} title="+ Add ingredient" onPress={() => setEditing({ list: 'lines', at: null })} />
       </Card>
 
       <Card>
@@ -121,7 +124,7 @@ export default function RecipeScreen() {
             />
           );
         })}
-        <Button kind="secondary" title="+ Add packaging" onPress={() => setEditing({ list: 'packs', at: null })} />
+        <AddButton count={draft.packs.length} max={LIMITS.packs} title="+ Add packaging" onPress={() => setEditing({ list: 'packs', at: null })} />
       </Card>
 
       <Card style={{ gap: Spacing.md }}>
