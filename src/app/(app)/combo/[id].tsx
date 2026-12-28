@@ -62,7 +62,7 @@ export default function ComboScreen() {
   return (
     <Screen>
       <BackBar to="Recipes" onPress={() => router.back()}>
-        <Chip status={k.status} />
+        <Chip status={k.status} simple={k.simple} />
       </BackBar>
       <Card>
         <Field label="Combo name" maxLength={100} value={draft.name} onChangeText={(name) => set({ name })} placeholder="e.g. Snack set" />
@@ -131,9 +131,10 @@ export default function ComboScreen() {
         <NumField label="Your price" prefix={symbolOf(cur)} value={draft.price} onChange={(p) => set({ price: p })} />
         {k.price > 0 && draft.items.length && k.status !== 'incomplete' ? (
           <View>
-            <Stat label="Profit" value={money(k.profit, cur)} tone={k.profit < 0 ? 'bad' : 'ok'} />
-            <Stat label="Margin" value={pct(k.margin)} />
+            <Stat label={k.simple ? 'Left from each combo' : 'Profit'} value={money(k.profit, cur)} tone={k.profit < 0 ? 'bad' : 'ok'} />
+            <Stat label={k.simple ? 'You keep' : 'Margin'} value={pct(k.margin)} />
             {k.sepItems > 0 ? <Stat label={k.save >= 0 ? 'Customer saves' : 'Costs the customer more by'} value={price(Math.abs(k.save), cur)} tone={k.save < 0 ? 'bad' : undefined} /> : null}
+            {k.simple ? <T kind="small" muted>Some products here count only ingredients and packaging. What is left also has to pay for gas, your time and bills.</T> : null}
           </View>
         ) : null}
       </Card>

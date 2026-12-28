@@ -1,4 +1,4 @@
-import { answerAlerts, BIZ, openApp, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
+import { answerAlerts, BIZ, go, openApp, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
 
 beforeEach(() => store.reset());
 afterEach(() => jest.restoreAllMocks());
@@ -65,8 +65,7 @@ test('a new ingredient can be made inside a recipe', async () => {
   await openApp('/recipes');
   await tap('Make your first recipe');
   await tap('+ Add ingredient');
-  await type('Search', 'Flour');
-  await tap(/New: “Flour”/);
+  await type('Name', 'Flour');
   await type('Price you pay', '60');
   await tap('Save and continue');
   await type('How much one batch uses', '250');
@@ -193,4 +192,68 @@ test('a link to a recipe that no longer exists says so', async () => {
   seed();
   await openApp('/recipe/nothing');
   expect(screen.getByText('This recipe was deleted.')).toBeOnTheScreen();
+});
+
+describe('simple and full cost', () => {
+  /** 500 g of a ₱200 kilo makes 10 pieces: ₱10 of chicken in each. */
+  const chicken = { name: 'Chicken', kind: 'ing', price: 200, qty: 1, unit: 'kg', yield: 100 };
+  const start = async () => {
+    seed({ examples: false });
+    store.set(`${BIZ}/ingredients/chicken`, chicken);
+    await openApp('/recipes');
+    await tap('Make your first recipe');
+    await type('Product name', 'Adobo');
+    await tap('+ Add ingredient');
+    await tap(/^Chicken/);
+    await type('How much one batch uses', '500');
+    await tap('Add to recipe');
+  };
+
+  test('a first recipe counts only what was entered, with no hidden bills', async () => {
+    await start();
+    await wait();
+    expect(screen.getByText('Ingredients and packaging per piece')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Use ₱30' })).toBeOnTheScreen();
+    expect(screen.queryByText('Business costs')).toBeNull();
+    expect(screen.queryByLabelText('Work time')).toBeNull();
+    expect(recipes()).toMatchObject([{ useBiz: false, modeVal: 65 }]);
+    await tap('Use ₱30');
+    expect(screen.getByText('Good price')).toBeOnTheScreen();
+    expect(screen.queryByText(/profit per/i)).toBeNull();
+  });
+
+  test('gas, labor and bills can be added, and turned off without losing what was typed', async () => {
+    await start();
+    await tap('+ Add gas, labor and bills');
+    expect(screen.getByText('Business costs')).toBeOnTheScreen();
+    expect(screen.getByText(/typical amounts, not yours. So are ₱1,150/)).toBeOnTheScreen();
+    await type('Work time', '60');
+    await wait();
+    // ₱10 of chicken, ₱7.50 of labor and ₱3.83 of bills.
+    expect(screen.getAllByText('₱21.33').length).toBeGreaterThan(0);
+    expect(recipes()).toMatchObject([{ useBiz: true, modeVal: 50, laborMin: 60 }]);
+    await turnOn('Count these in the cost', false);
+    await wait();
+    expect(screen.queryByText('₱21.33')).toBeNull();
+    expect(recipes()).toMatchObject([{ useBiz: false, modeVal: 65, laborMin: 60 }]);
+  });
+
+  test('costs typed without any ingredient can be turned off and on again', async () => {
+    seed();
+    store.set(`${BIZ}/recipes/siomai`, { ...siomai(), lines: [], packs: [] });
+    await openApp('/recipe/siomai');
+    await turnOn('Count these in the cost', false);
+    await tap('+ Add gas, labor and bills');
+    await wait();
+    expect(siomai().useBiz).toBe(true);
+    expect(screen.getByDisplayValue('Fare to the market')).toBeOnTheScreen();
+  });
+
+  test('Home asks about bills only once a recipe counts them', async () => {
+    await start();
+    await wait();
+    await go('/');
+    expect(screen.queryByText('Check your gas, wages and bills')).toBeNull();
+    expect(screen.queryByText('Monthly bills')).toBeNull();
+  });
 });

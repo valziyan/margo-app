@@ -2,16 +2,19 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { SignInButtons } from '@/components/sign-in-buttons';
 import { Button, Card, LinkRow, Row, Screen, T } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { currencyOf } from '@/core/currency';
 import type { ThemeChoice } from '@/core/types';
 import { useAccount } from '@/data/account';
-import { useAuth } from '@/data/auth';
+import { useAuth, useIsGuest } from '@/data/auth';
 import { useBook } from '@/data/book';
+import { keepGuestWork } from '@/data/guest';
 import { useTheme } from '@/hooks/use-theme';
-import { signOut } from '@/lib/firebase';
+import { signOut, type Provider } from '@/lib/firebase';
 import { reportError } from '@/lib/report';
+import { showSignInError } from '@/lib/sign-in-error';
 
 import { Initial } from '../businesses';
 
@@ -19,6 +22,8 @@ const THEMES: [ThemeChoice, string][] = [['light', 'Light'], ['dark', 'Dark'], [
 
 export default function SettingsScreen() {
   const { user } = useAuth();
+  const guest = useIsGuest();
+  const [signingIn, setSigningIn] = useState(false);
   const { book } = useBook();
   const { theme, setTheme, businesses, activeId, switchTo, deleteBusiness } = useAccount();
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -26,9 +31,28 @@ export default function SettingsScreen() {
   const c = currencyOf(s.currency);
   const t = useTheme();
 
+  const keep = async (provider: Provider) => {
+    setSigningIn(true);
+    try {
+      await keepGuestWork(provider);
+    } catch (e) {
+      showSignInError(e);
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   return (
     <Screen>
       <T kind="title">Settings</T>
+
+      {guest ? (
+        <Card style={{ gap: Spacing.md }}>
+          <T kind="h2">Keep your recipes</T>
+          <T muted>You’re using Margo without an account. If you delete the app or lose this phone, your recipes are gone. Sign in to keep them.</T>
+          <SignInButtons onPick={keep} disabled={signingIn} />
+        </Card>
+      ) : null}
 
       <Card style={{ gap: 0 }}>
         <T kind="h2">{s.shop || 'Your business'}</T>
@@ -94,9 +118,10 @@ export default function SettingsScreen() {
 
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">Account</T>
-        <T muted>{user?.email ?? 'Signed in'}</T>
-        <Button kind="secondary" title="Sign out" onPress={signOut} />
-        <Button kind="plain" title="Delete my account" onPress={() => router.push('/delete-account')} />
+        <T muted>{guest ? 'No account yet' : (user?.email ?? 'Signed in')}</T>
+        {/* A guest who signs out can never get back in, so they only get to delete. */}
+        {guest ? null : <Button kind="secondary" title="Sign out" onPress={signOut} />}
+        <Button kind="plain" title={guest ? 'Delete my data' : 'Delete my account'} onPress={() => router.push('/delete-account')} />
       </Card>
     </Screen>
   );

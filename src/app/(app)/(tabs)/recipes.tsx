@@ -35,13 +35,14 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{r.name || 'Untitled recipe'}</T>
-                <Chip status={c.status} />
+                <Chip status={c.status} simple={!c.useBiz} />
               </Row>
               <Row style={{ gap: Spacing.xl }}>
                 <Fig label={`Cost per ${r.unitName || 'piece'}`} value={known ? money(c.perPc, cur) : '–'} />
                 <Fig label="Price" value={c.price ? price(c.price, cur) : '–'} />
-                <Fig label="Margin" value={c.price && known ? pct(c.margin) : '–'} />
+                <Fig label={c.useBiz ? 'Margin' : 'You keep'} value={c.price && known ? pct(c.margin) : '–'} />
               </Row>
+              {c.useBiz ? null : <T kind="small" muted>Ingredients and packaging only</T>}
             </Card>
           </Pressable>
         );
@@ -62,7 +63,7 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{cb.name || 'Untitled combo'}</T>
-                <Chip status={k.status} />
+                <Chip status={k.status} simple={k.simple} />
               </Row>
               <Row style={{ gap: Spacing.xl }}>
                 <Fig label="Cost" value={known ? money(k.cost, cur) : '–'} />

@@ -41,7 +41,7 @@ A person can have several businesses (for example "Personal" and "Business A"). 
 
 1. **Firebase project** (`margo-da2d4`, on the free Spark plan; backups need Blaze):
    - Create Firestore in **Native mode, location `asia-southeast1`**.
-   - Authentication: enable **Google** and **Apple**.
+   - Authentication: enable **Google**, **Apple** and **Anonymous** (for trying Margo without an account).
    - Add an **iOS app** (bundle ID `com.valziyan.margo`) and an **Android app** (package `com.valziyan.margo`,
      plus the SHA-1 of your debug key and of the EAS signing key). Download `GoogleService-Info.plist` and
      `google-services.json` into the project root. They are git-ignored.

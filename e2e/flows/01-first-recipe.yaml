@@ -18,9 +18,10 @@ appId: com.valziyan.margo
 - assertVisible: Chicken adobo
 - hideKeyboard
 - tapOn: \+ Add ingredient
-- tapOn: Search
+# An empty list goes straight to adding the first one.
+- tapOn: Name
 - inputText: Chicken
-- tapOn: .*New.*Chicken.*
+- hideKeyboard
 - tapOn: Price you pay
 - inputText: "200"
 - hideKeyboard
@@ -35,7 +36,10 @@ appId: com.valziyan.margo
     element: Use ₱.*
 - tapOn: Use ₱.*
 - scrollUntilVisible:
-    element: "Margin"
+    element: \+ Add gas, labor and bills
+- tapOn: \+ Add gas, labor and bills
+- scrollUntilVisible:
+    element: Full cost per piece
 # Close the app fully. Everything must still be there.
 - stopApp
 - launchApp

@@ -3,7 +3,7 @@
  * Firestore keeps an offline disk cache and queues writes by default, so the app works at the market
  * with no signal and syncs later. Security rules (firebase/firestore.rules) do the permission checks.
  */
-import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithCredential, revokeToken, signInAnonymously, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
+import { AppleAuthProvider, GoogleAuthProvider, connectAuthEmulator, deleteUser, getAuth, linkWithCredential, onAuthStateChanged, reauthenticateWithCredential, revokeToken, signInAnonymously, signInWithCredential, signOut as fbSignOut, type User } from '@react-native-firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from '@react-native-firebase/firestore';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -28,15 +28,25 @@ GoogleSignin.configure({
 
 export type { User };
 
+export type Provider = 'google' | 'apple';
+
+const watchers = new Set<(u: User | null) => void>();
+
+/** Calls back when someone signs in or out, and when a guest gets an account. */
 export function watchUser(cb: (u: User | null) => void) {
-  return onAuthStateChanged(auth, cb);
+  watchers.add(cb);
+  const stop = onAuthStateChanged(auth, cb);
+  return () => {
+    watchers.delete(cb);
+    stop();
+  };
 }
 
-/** Signs in without Google, so automated tests can use the app. Works only on the local emulators. */
-export async function signInForTests(): Promise<boolean> {
-  if (!usingEmulator) return false;
+export const currentUid = () => auth.currentUser?.uid;
+
+/** Lets someone use Margo without an account. Needs Anonymous sign-in turned on in Firebase. */
+export async function startAsGuest() {
   await signInAnonymously(auth);
-  return true;
 }
 
 /** Null when the person closes the Google sheet. */
@@ -66,23 +76,35 @@ async function appleCredential() {
   }
 }
 
-/** Returns false when the person closes the Google sheet. */
-export async function signInWithGoogle(): Promise<boolean> {
-  const credential = await googleCredential();
+const credentialFrom = async (provider: Provider) =>
+  provider === 'google' ? googleCredential() : ((await appleCredential())?.credential ?? null);
+
+/** Returns false when the person cancels. */
+export async function signInWith(provider: Provider): Promise<boolean> {
+  const credential = await credentialFrom(provider);
   if (!credential) return false;
   await signInWithCredential(auth, credential);
   return true;
 }
 
-export const appleSignInAvailable = () => Platform.OS === 'ios' && AppleAuthentication.isAvailableAsync();
-
-/** Returns false when the person cancels. */
-export async function signInWithApple(): Promise<boolean> {
-  const apple = await appleCredential();
-  if (!apple) return false;
-  await signInWithCredential(auth, apple.credential);
-  return true;
+/** Turns a guest into a signed-in person with the same data. 'taken' means that account already uses Margo. */
+export async function linkGuest(provider: Provider): Promise<'linked' | 'cancelled' | 'taken'> {
+  const guest = auth.currentUser;
+  const credential = guest ? await credentialFrom(provider) : null;
+  if (!guest || !credential) return 'cancelled';
+  try {
+    await linkWithCredential(guest, credential);
+  } catch (e) {
+    const { code } = e as { code?: string };
+    if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') return 'taken';
+    throw e;
+  }
+  // Firebase tells nobody about this, because the user stays the same.
+  watchers.forEach((cb) => cb(auth.currentUser));
+  return 'linked';
 }
+
+export const appleSignInAvailable = () => Platform.OS === 'ios' && AppleAuthentication.isAvailableAsync();
 
 /**
  * Asks the person to sign in again, which Firebase requires before deleting an account.
@@ -91,7 +113,8 @@ export async function signInWithApple(): Promise<boolean> {
 export async function confirmIdentity(): Promise<boolean> {
   const user = auth.currentUser;
   if (!user) return false;
-  if (usingEmulator && user.isAnonymous) return true;
+  // A guest has nothing to sign in with.
+  if (user.isAnonymous) return true;
   if (user.providerData.some((p) => p?.providerId === 'apple.com')) {
     const apple = await appleCredential();
     if (!apple) return false;
@@ -107,7 +130,15 @@ export async function confirmIdentity(): Promise<boolean> {
 
 /** Deletes the sign-in itself. Delete the person's data first: the rules need them signed in. */
 export async function deleteSignIn() {
-  if (auth.currentUser) await deleteUser(auth.currentUser);
+  const user = auth.currentUser;
+  if (!user) return;
+  try {
+    await deleteUser(user);
+  } catch (e) {
+    // Firebase wants a recent sign-in, which a guest can't give. Their data is gone, so leave the empty user.
+    if (!user.isAnonymous) throw e;
+    await fbSignOut(auth);
+  }
 }
 
 export async function signOut() {

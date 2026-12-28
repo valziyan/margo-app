@@ -1,5 +1,5 @@
 /** Buttons and moments the other screen tests don't reach. */
-import { BIZ, goBack, openApp, screen, seed, store, tap, type, wait } from '../app';
+import { BIZ, goBack, openApp, own, screen, seed, store, tap, type, wait } from '../app';
 
 beforeEach(() => store.reset());
 
@@ -25,6 +25,7 @@ test('an extra can be taken out of a combo', async () => {
 
 test('Home says the starting rates are right in one tap', async () => {
   seed({ settings: { ratesChecked: false } });
+  own('flan');
   await openApp('/');
   await tap('They look right');
   expect(settings().ratesChecked).toBe(true);
@@ -33,6 +34,7 @@ test('Home says the starting rates are right in one tap', async () => {
 
 test('a business with no rates yet is asked to add them, not to check them', async () => {
   seed({ settings: { ratesChecked: false, lpgPrice: 0, wageDay: 0, costs: [] } });
+  own('flan');
   await openApp('/');
   await tap('Add them');
   await tap('These are right');

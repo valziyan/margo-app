@@ -47,3 +47,11 @@ export function marginWords(margin: number, currency: string): string {
   if (margin < 0) return 'You lose money on each one.';
   return `${s}${Math.round(margin)} of every ${s}100 you sell is profit.`;
 }
+
+/** Like marginWords, for a cost that counts only ingredients and packaging. */
+export function leftWords(share: number, currency: string): string {
+  const s = symbolOf(currency);
+  if (!Number.isFinite(share)) return '';
+  if (share < 0) return 'This price does not even cover the ingredients and packaging.';
+  return `${s}${Math.round(share)} of every ${s}100 is left for gas, your time, bills and profit.`;
+}

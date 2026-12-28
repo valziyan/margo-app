@@ -39,7 +39,9 @@ export function LineSheet({ kind, soldBy, line, onSave, onRemove, onClose }: Pro
   const word = pack ? 'packaging' : 'ingredient';
   const known = line && book.ingredients.find((i) => i.id === line.ingId);
   const [item, setItem] = useState<Ingredient | null>(known ?? null);
-  const [creating, setCreating] = useState(false);
+  // With nothing to choose from, go straight to adding the first one.
+  const none = !book.ingredients.some((i) => i.kind === kind);
+  const [creating, setCreating] = useState(none && !line);
   const [q, setQ] = useState('');
   const [amount, setAmount] = useState(line?.qty ?? (pack ? 1 : 0));
   const [unit, setUnit] = useState<UnitId>(line?.unit ?? 'g');
@@ -55,8 +57,8 @@ export function LineSheet({ kind, soldBy, line, onSave, onRemove, onClose }: Pro
   if (creating) {
     return (
       <Sheet title={`New ${word}`} onClose={onClose}>
-        <IngredientForm start={blankIngredient(q.trim(), kind)} isNew saveLabel="Save and continue" onSaved={choose} />
-        <Button kind="plain" title="‹ Back to the list" onPress={() => setCreating(false)} />
+        <IngredientForm start={blankIngredient(q.trim(), kind)} isNew fixedKind saveLabel="Save and continue" onSaved={choose} />
+        {none ? null : <Button kind="plain" title="‹ Back to the list" onPress={() => setCreating(false)} />}
       </Sheet>
     );
   }

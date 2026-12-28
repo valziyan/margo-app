@@ -1,31 +1,23 @@
-import * as AppleAuthentication from 'expo-apple-authentication';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
+import { SignInButtons } from '@/components/sign-in-buttons';
 import { Button, Card, Screen, T } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { appleSignInAvailable, signInForTests, signInWithApple, signInWithGoogle, usingEmulator } from '@/lib/firebase';
-import { reportError } from '@/lib/report';
+import { signInWith, startAsGuest } from '@/lib/firebase';
+import { showSignInError } from '@/lib/sign-in-error';
 
 export default function SignIn() {
   const t = useTheme();
-  const scheme = useColorScheme();
   const [busy, setBusy] = useState(false);
-  const [apple, setApple] = useState(false);
 
-  useEffect(() => {
-    Promise.resolve(appleSignInAvailable()).then((v) => setApple(!!v));
-  }, []);
-
-  const run = async (fn: () => Promise<boolean>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     try {
       await fn();
     } catch (e) {
-      reportError('sign in failed', e);
-      Alert.alert("Couldn't sign in", e instanceof Error ? e.message : 'Please try again.');
+      showSignInError(e);
     } finally {
       setBusy(false);
     }
@@ -36,21 +28,15 @@ export default function SignIn() {
       <View style={{ gap: Spacing.sm, marginTop: Spacing.xxl }}>
         <T kind="title">Margo</T>
         <T kind="h2">Know your cost. Price with confidence.</T>
-        <T muted>Work out what each product really costs, including gas, labor and bills, and get a price that makes a profit.</T>
+        <T muted>List your ingredients, see what each product costs, and get a price to charge. Add gas, labor and bills when you’re ready.</T>
       </View>
       <Card style={{ gap: Spacing.md }}>
-        <T kind="label">Sign in to save your recipes to your account</T>
-        <Button title="Continue with Google" onPress={() => run(signInWithGoogle)} disabled={busy} />
-        {usingEmulator ? <Button kind="secondary" title="Test sign-in" onPress={() => run(signInForTests)} disabled={busy} /> : null}
-        {apple ? (
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-            buttonStyle={scheme === 'dark' ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-            cornerRadius={Radius.pill}
-            style={{ height: 50 }}
-            onPress={() => run(signInWithApple)}
-          />
-        ) : null}
+        <Button title="Cost my first product" onPress={() => run(startAsGuest)} disabled={busy} />
+        <T kind="small" muted>No account needed. You can sign in later and keep your recipes.</T>
+      </Card>
+      <Card style={{ gap: Spacing.md }}>
+        <T kind="label">Already use Margo, or want your recipes on every phone?</T>
+        <SignInButtons kind="secondary" onPick={(p) => run(() => signInWith(p))} disabled={busy} />
         {busy ? <ActivityIndicator color={t.accent} /> : null}
         <T kind="small" muted>Your data works offline and syncs when you’re back online.</T>
       </Card>

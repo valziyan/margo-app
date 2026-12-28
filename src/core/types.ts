@@ -117,7 +117,10 @@ export interface Recipe {
   mode: 'margin' | 'markup';
   modeVal: number;
   price: number;
-  /** Include business costs. Defaults to true. */
+  /**
+   * True for the full cost: gas, labor, other costs and bills on top of ingredients and packaging.
+   * False for the simple cost, ingredients and packaging only. Missing means true, as in older recipes.
+   */
   useBiz?: boolean;
   simQty?: number;
   goal?: number;

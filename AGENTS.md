@@ -62,5 +62,8 @@ Docs: https://docs.expo.dev/eas/index.md
   3. `npm run test:rules`: `firebase/firestore.rules` on the Firestore emulator.
   4. `e2e/flows/`: the release app on an Android emulator with local Firebase, run by GitHub on every pull request. Add a flow only for
      something the levels above can't show, such as native modules, the keyboard, or offline use.
+- A recipe has a simple cost (ingredients and packaging, `useBiz: false`) or a full one (gas, labor and bills too). New sellers start
+  simple. Switch with `withFullCost()`, and never call what is left after a simple cost "profit".
+- People can start without an account (`useIsGuest()`). They are anonymous Firebase users, and `src/data/guest.ts` keeps their work when they sign in.
 - UI text is simple English. No Tagalog in the UI.
 - Look: Margo palette (navy #010440, blue #034C8C, sky #88C1F2, orange #F2541B, light #F2F2F2) on Upcrew-style shapes: white cards with a drop edge, Fredoka and Nunito. Tokens in `src/constants/theme.ts`.
