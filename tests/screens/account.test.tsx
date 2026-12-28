@@ -97,6 +97,29 @@ describe('starting without an account', () => {
     expect(Object.keys(store.list(`${BIZ}/recipes`))).toHaveLength(2);
   });
 
+  test.each([['edited', 2], ['untouched', 1]])('%s examples move only if the guest worked on them', async (what, count) => {
+    seed();
+    await openApp('/', { signedIn: false });
+    await tap('Cost my first product');
+    await wait();
+    await tap('Start with examples');
+    await wait();
+    if (what === 'edited') {
+      await go('/recipe/flan');
+      await type('Product name', 'Ube flan');
+      await wait();
+    }
+    await go('/settings');
+    google.taken = true;
+    answerAlerts('Open my account');
+    await tap('Continue with Google');
+    await wait();
+    expect(authState.user?.uid).toBe('ana');
+    expect(Object.keys(businesses())).toHaveLength(count);
+    const moved = Object.keys(businesses()).find((b) => b !== 'main');
+    if (moved) expect(store.get(`users/ana/businesses/${moved}/recipes/flan`).name).toBe('Ube flan');
+  });
+
   test('saying no, or closing the Google sheet, leaves the guest as they were', async () => {
     await costOneProduct();
     google.next = 'cancel';

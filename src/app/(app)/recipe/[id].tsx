@@ -50,6 +50,8 @@ export default function RecipeScreen() {
   const c = calcRecipe(book, draft);
   const unit = draft.unitName.trim() || 'piece';
   const full = c.useBiz;
+  // A new page stays short, but costs that were typed must always be reachable, even with no ingredients.
+  const hasExtras = !c.empty || full || !!draft.others.length || draft.gasMin > 0 || draft.laborMin > 0;
   const words = full ? marginWords : leftWords;
   const bills = biz(book.settings).month;
   const noRates = !book.settings.lpgPrice && !book.settings.wageDay;
@@ -188,67 +190,69 @@ export default function RecipeScreen() {
               </View>
             ) : null}
           </Card>
-
-          <Card style={{ gap: Spacing.md }}>
-            <T kind="h2">Gas, labor and bills</T>
-            {!full ? (
-              <>
-                <T muted>Not counted yet. Add them to see the full cost and your real profit.</T>
-                <Button kind="secondary" title="+ Add gas, labor and bills" onPress={() => setFull(true)} />
-              </>
-            ) : (
-              <>
-                <Toggle label="Count these in the cost" value onValueChange={() => setFull(false)} />
-            <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}><NumField label="Cooking time" hint="Uses gas" suffix="min" value={draft.gasMin} onChange={(gasMin) => set({ gasMin })} /></View>
-              <View style={{ flex: 1 }}><NumField label="Work time" hint="Uses wages" suffix="min" value={draft.laborMin} onChange={(laborMin) => set({ laborMin })} /></View>
-            </Row>
-            {draft.others.map((o, at) => {
-              const patch = (p: Partial<typeof o>) => set({ others: draft.others.map((x, k) => (k === at ? { ...x, ...p } : x)) });
-              return (
-                <View key={at} style={{ gap: Spacing.xs }}>
-                  <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
-                    <View style={{ flex: 3 }}><Field label="Other cost" maxLength={60} value={o.name} onChangeText={(name) => patch({ name })} placeholder="e.g. Fare to the market" /></View>
-                    <View style={{ flex: 2 }}><NumField label="Per batch" prefix={symbolOf(cur)} value={o.amount} onChange={(amount) => patch({ amount })} /></View>
-                  </Row>
-                  <Button small kind="plain" title="Remove" accessibilityLabel={`Remove ${o.name || 'other cost'}`} style={{ alignSelf: 'flex-end' }} onPress={() => removeAt('others', at, o.name || 'Other cost')} />
-                </View>
-              );
-            })}
-            <Button kind="secondary" title="+ Add other cost" onPress={() => set({ others: [...draft.others, { name: '', amount: 0 }] })} />
-                <View>
-                  {bills > 0 ? <T kind="small" muted>Monthly bills of {price(bills, cur)} are shared across the {qty(book.settings.monthlyUnits)} pieces you sell in a month.</T> : null}
-                  {book.settings.ratesChecked ? null : (
-                    <T style={{ marginTop: Spacing.xs }}>
-                      {noRates
-                        ? 'Your gas and wage amounts are at zero, so time adds nothing yet.'
-                        : `The bills are typical amounts, not yours. So are ${price(book.settings.lpgPrice, cur)} for a gas tank and ${price(book.settings.wageDay, cur)} for a day of work. Change them to yours.`}
-                    </T>
-                  )}
-                  <Button small kind={book.settings.ratesChecked ? 'plain' : 'secondary'} title={noRates ? 'Add my amounts ›' : 'Check my amounts ›'} style={{ marginTop: Spacing.sm }} onPress={() => router.push('/costs')} />
-                </View>
-                {c.empty || c.errors ? null : (
-                  <View>
-                    <Stat strong label={`Full cost per ${unit}`} value={money(c.perPc, cur)} />
-                    <Stat label="Suggested price" value={price(c.suggested, cur)} />
-                  </View>
-                )}
-              </>
-            )}
-          </Card>
-
-          {!c.errors && c.channels.some((ch) => ch.fee > 0) ? (
-            <Card>
-              <T kind="h2">Where you sell</T>
-              {c.channels.map((ch, at) => (
-                <Stat key={at} label={`${ch.name}${ch.fee ? ` (${ch.fee}% fee)` : ''}`} value={price(ch.suggested, cur)} />
-              ))}
-              <T kind="small" muted>Each price leaves you the same amount per {unit} after the fee.</T>
-              <Button small kind="plain" title="Change places and fees ›" onPress={() => router.push('/channels')} />
-            </Card>
-          ) : null}
         </>
       )}
+
+      {hasExtras ? (
+        <Card style={{ gap: Spacing.md }}>
+          <T kind="h2">Gas, labor and bills</T>
+          {!full ? (
+            <>
+              <T muted>Not counted yet. Add them to see the full cost and your real profit.</T>
+              <Button kind="secondary" title="+ Add gas, labor and bills" onPress={() => setFull(true)} />
+            </>
+          ) : (
+            <>
+              <Toggle label="Count these in the cost" value onValueChange={() => setFull(false)} />
+              <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
+                <View style={{ flex: 1 }}><NumField label="Cooking time" hint="Uses gas" suffix="min" value={draft.gasMin} onChange={(gasMin) => set({ gasMin })} /></View>
+                <View style={{ flex: 1 }}><NumField label="Work time" hint="Uses wages" suffix="min" value={draft.laborMin} onChange={(laborMin) => set({ laborMin })} /></View>
+              </Row>
+              {draft.others.map((o, at) => {
+                const patch = (p: Partial<typeof o>) => set({ others: draft.others.map((x, k) => (k === at ? { ...x, ...p } : x)) });
+                return (
+                  <View key={at} style={{ gap: Spacing.xs }}>
+                    <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
+                      <View style={{ flex: 3 }}><Field label="Other cost" maxLength={60} value={o.name} onChangeText={(name) => patch({ name })} placeholder="e.g. Fare to the market" /></View>
+                      <View style={{ flex: 2 }}><NumField label="Per batch" prefix={symbolOf(cur)} value={o.amount} onChange={(amount) => patch({ amount })} /></View>
+                    </Row>
+                    <Button small kind="plain" title="Remove" accessibilityLabel={`Remove ${o.name || 'other cost'}`} style={{ alignSelf: 'flex-end' }} onPress={() => removeAt('others', at, o.name || 'Other cost')} />
+                  </View>
+                );
+              })}
+              <Button kind="secondary" title="+ Add other cost" onPress={() => set({ others: [...draft.others, { name: '', amount: 0 }] })} />
+              <View>
+                {bills > 0 ? <T kind="small" muted>Monthly bills of {price(bills, cur)} are shared across the {qty(book.settings.monthlyUnits)} pieces you sell in a month.</T> : null}
+                {book.settings.ratesChecked ? null : (
+                  <T style={{ marginTop: Spacing.xs }}>
+                    {noRates
+                      ? 'Your gas and wage amounts are at zero, so time adds nothing yet.'
+                      : `The bills are typical amounts, not yours. So are ${price(book.settings.lpgPrice, cur)} for a gas tank and ${price(book.settings.wageDay, cur)} for a day of work. Change them to yours.`}
+                  </T>
+                )}
+                <Button small kind={book.settings.ratesChecked ? 'plain' : 'secondary'} title={noRates ? 'Add my amounts ›' : 'Check my amounts ›'} style={{ marginTop: Spacing.sm }} onPress={() => router.push('/costs')} />
+              </View>
+              {c.empty || c.errors ? null : (
+                <View>
+                  <Stat strong label={`Full cost per ${unit}`} value={money(c.perPc, cur)} />
+                  <Stat label="Suggested price" value={price(c.suggested, cur)} />
+                </View>
+              )}
+            </>
+          )}
+        </Card>
+      ) : null}
+
+      {!c.empty && !c.errors && c.channels.some((ch) => ch.fee > 0) ? (
+        <Card>
+          <T kind="h2">Where you sell</T>
+          {c.channels.map((ch, at) => (
+            <Stat key={at} label={`${ch.name}${ch.fee ? ` (${ch.fee}% fee)` : ''}`} value={price(ch.suggested, cur)} />
+          ))}
+          <T kind="small" muted>Each price leaves you the same amount per {unit} after the fee.</T>
+          <Button small kind="plain" title="Change places and fees ›" onPress={() => router.push('/channels')} />
+        </Card>
+      ) : null}
 
       <Card>
         <T kind="h2">How to make it</T>

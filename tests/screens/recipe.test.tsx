@@ -238,6 +238,17 @@ describe('simple and full cost', () => {
     expect(recipes()).toMatchObject([{ useBiz: false, modeVal: 65, laborMin: 60 }]);
   });
 
+  test('costs typed without any ingredient can be turned off and on again', async () => {
+    seed();
+    store.set(`${BIZ}/recipes/siomai`, { ...siomai(), lines: [], packs: [] });
+    await openApp('/recipe/siomai');
+    await turnOn('Count these in the cost', false);
+    await tap('+ Add gas, labor and bills');
+    await wait();
+    expect(siomai().useBiz).toBe(true);
+    expect(screen.getByDisplayValue('Fare to the market')).toBeOnTheScreen();
+  });
+
   test('Home asks about bills only once a recipe counts them', async () => {
     await start();
     await wait();

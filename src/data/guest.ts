@@ -14,7 +14,7 @@ import { reportError } from '@/lib/report';
 type Doc = Record<string, unknown>;
 interface GuestBusiness { data: Doc; items: { kind: (typeof KINDS)[number]; id: string; data: Doc }[] }
 
-/** The guest's businesses that hold something they made themselves. */
+/** The guest's businesses that hold their own work. Edited examples count: only saves in the app add updatedAt. */
 export async function readGuest(uid: string): Promise<GuestBusiness[]> {
   const list = await getDocs(businessList(uid));
   const all = await Promise.all(list.docs.map(async (biz) => {
@@ -22,7 +22,7 @@ export async function readGuest(uid: string): Promise<GuestBusiness[]> {
     const items = snaps.flatMap((snap, i) => snap.docs.map((d) => ({ kind: KINDS[i], id: d.id, data: d.data() as Doc })));
     return { data: biz.data() as Doc, items };
   }));
-  return all.filter((b) => b.items.some((i) => !i.data.ex));
+  return all.filter((b) => b.items.some((i) => !i.data.ex || i.data.updatedAt));
 }
 
 /** Adds the guest's businesses to the signed-in account and opens the first. Queued, so not awaited by screens. */
