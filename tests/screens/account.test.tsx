@@ -1,6 +1,6 @@
 import { recordError } from '@react-native-firebase/crashlytics';
 
-import { answerAlerts, BIZ, openApp, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
+import { answerAlerts, BIZ, go, openApp, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
 import { authState, google } from '../fake-auth';
 import { faults } from '../fake-firestore';
 
@@ -20,10 +20,9 @@ describe('signing in', () => {
     await wait();
     expect(screen.getByText('Welcome to Margo')).toBeOnTheScreen();
     await type('Shop name', ' Ana’s ');
-    await type('Profit margin you aim for', '40');
     await tap('Start with a blank list');
     await wait();
-    expect(store.get(BIZ)).toMatchObject({ onboarded: true, settings: { shop: 'Ana’s', targetMargin: 40, currency: 'PHP' } });
+    expect(store.get(BIZ)).toMatchObject({ onboarded: true, settings: { shop: 'Ana’s', targetMargin: 50, currency: 'PHP' } });
     expect(store.list(`${BIZ}/recipes`)).toEqual({});
     expect(screen.getAllByText('Make your first recipe').length).toBeGreaterThan(0);
   });
@@ -49,7 +48,6 @@ describe('signing in', () => {
     await tap('Continue with Google');
     await wait();
     expect(alert).toHaveBeenCalledWith("Couldn't sign in", 'No connection');
-    expect(screen.queryByRole('button', { name: 'Test sign-in' })).toBeNull();
   });
 
   test('signing out returns to the sign-in page and keeps the data', async () => {
@@ -59,6 +57,67 @@ describe('signing in', () => {
     await wait();
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeOnTheScreen();
     expect(Object.keys(store.list(`${BIZ}/recipes`))).toHaveLength(2);
+  });
+});
+
+describe('starting without an account', () => {
+  const G = 'users/guest/businesses/main';
+  const costOneProduct = async () => {
+    await openApp('/', { signedIn: false });
+    await tap('Cost my first product');
+    await wait();
+    await tap('Start with a blank list');
+    await wait();
+    store.set(`${G}/recipes/r1`, { name: 'Turon', servings: 10, unitName: 'piece', lines: [], packs: [], gasMin: 0, laborMin: 0, others: [], mode: 'margin', modeVal: 65, price: 0, useBiz: false });
+    await go('/settings');
+  };
+
+  test('signing in later keeps the same recipes', async () => {
+    await costOneProduct();
+    expect(screen.getByText('No account yet')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    await tap('Continue with Google');
+    await wait();
+    expect(authState.user).toMatchObject({ uid: 'guest', isAnonymous: false });
+    expect(screen.getByText('ana@example.com')).toBeOnTheScreen();
+    expect(store.get(`${G}/recipes/r1`).name).toBe('Turon');
+  });
+
+  test('an account that already uses Margo gets the recipes as another business', async () => {
+    seed();
+    await costOneProduct();
+    google.taken = true;
+    const alert = answerAlerts('Open my account');
+    await tap('Continue with Google');
+    await wait();
+    expect(alert.mock.calls[0][0]).toBe('You already have a Margo account');
+    const id = Object.keys(businesses()).find((b) => b !== 'main')!;
+    expect(store.get(`users/ana/businesses/${id}/recipes/r1`).name).toBe('Turon');
+    expect(store.get('users/ana').activeBusiness).toBe(id);
+    expect(Object.keys(store.list(`${BIZ}/recipes`))).toHaveLength(2);
+  });
+
+  test('saying no, or closing the Google sheet, leaves the guest as they were', async () => {
+    await costOneProduct();
+    google.next = 'cancel';
+    await tap('Continue with Google');
+    google.next = 'ok';
+    google.taken = true;
+    answerAlerts('Cancel');
+    await tap('Continue with Google');
+    await wait();
+    expect(authState.user?.uid).toBe('guest');
+    expect(businesses()).toEqual({});
+  });
+
+  test('a guest can delete everything without signing in', async () => {
+    await costOneProduct();
+    await tap('Delete my data');
+    await turnOn('I understand that everything will be deleted');
+    await tap('Delete my data');
+    await wait(3000);
+    expect(authState.user).toBeNull();
+    expect(store.size()).toBe(0);
   });
 });
 

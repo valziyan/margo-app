@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useUndo } from '@/components/undo';
 import { BackBar, Button, Card, Field, LinkRow, NumField, Screen, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { isFull } from '@/core/costing';
 import { currencyOf } from '@/core/currency';
 import type { Settings } from '@/core/types';
 import { useBook } from '@/data/book';
@@ -20,7 +21,7 @@ export default function Pricing() {
   useAutosave(draft, saveSettings);
   const set = (patch: NonNullable<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
   const c = currencyOf(s.currency);
-  const behind = book.recipes.filter((r) => r.mode === 'margin' && r.modeVal !== v.targetMargin);
+  const behind = book.recipes.filter((r) => isFull(r) && r.mode === 'margin' && r.modeVal !== v.targetMargin);
   const count = behind.length === 1 ? '1 recipe' : `${behind.length} recipes`;
 
   return (
@@ -33,7 +34,7 @@ export default function Pricing() {
       <Card style={{ gap: Spacing.md }}>
         <NumField
           label="Target profit margin"
-          hint={marginWords(v.targetMargin, s.currency)}
+          hint={`${marginWords(v.targetMargin, s.currency)} Used when gas, labor and bills are counted.`}
           suffix="%"
           required
           max={90}

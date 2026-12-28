@@ -22,12 +22,23 @@ export function seed({ examples = true, settings = {} }: { examples?: boolean; s
   }
 }
 
+/** Makes an example recipe the seller's own, as if they had typed it. */
+export function own(id: string) {
+  const { ex: _ex, ...rest } = store.get(`${BIZ}/recipes/${id}`);
+  store.set(`${BIZ}/recipes/${id}`, rest);
+}
+
 export async function openApp(url = '/', { signedIn = true } = {}) {
   authState.reset(signedIn ? ANA : null);
   await renderRouter('./src/app', { initialUrl: '/' });
   await wait(50);
   if (url === '/') return;
   // Opened from Home, so there is a page to go back to.
+  await go(url);
+}
+
+/** Goes to a page from wherever the app is. */
+export async function go(url: string) {
   await act(async () => router.push(url as Href));
   await wait(50);
 }

@@ -1,12 +1,12 @@
-# Opens a fresh copy of the app and signs in as someone new.
+# Opens a fresh copy of the app and starts without an account.
 appId: com.valziyan.margo
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: Test sign-in
+    visible: Cost my first product
     timeout: 60000
-- tapOn: Test sign-in
+- tapOn: Cost my first product
 - extendedWaitUntil:
     visible: Welcome to Margo
     timeout: 30000

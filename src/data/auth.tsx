@@ -19,3 +19,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export const useAuth = () => use(AuthContext);
+
+/** True for someone trying Margo without an account. */
+export const useIsGuest = () => !!useAuth().user?.isAnonymous;

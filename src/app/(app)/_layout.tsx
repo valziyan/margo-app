@@ -55,7 +55,7 @@ export default function AppLayout() {
   const { user } = useAuth();
   if (!user) return null;
   return (
-    <AccountProvider uid={user.uid}>
+    <AccountProvider key={user.uid} uid={user.uid}>
       <ActiveBusiness uid={user.uid} />
     </AccountProvider>
   );

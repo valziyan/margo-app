@@ -16,7 +16,7 @@ export const blankIngredient = (name = '', kind: Ingredient['kind'] = 'ing'): In
 });
 
 /** Name, price and pack size of something the person buys. Saves to the book, then calls onSaved. */
-export function IngredientForm({ start, isNew, onSaved, onDelete, saveLabel = 'Save' }: { start: Ingredient; /** Gets a function that stops unsaved edits from being saved on close. */ onDelete?: (stopSaving: () => void) => void; isNew?: boolean; onSaved: (i: Ingredient) => void; saveLabel?: string }) {
+export function IngredientForm({ start, isNew, onSaved, onDelete, fixedKind, saveLabel = 'Save' }: { /** The kind is already known, so don't ask. */ fixedKind?: boolean; start: Ingredient; /** Gets a function that stops unsaved edits from being saved on close. */ onDelete?: (stopSaving: () => void) => void; isNew?: boolean; onSaved: (i: Ingredient) => void; saveLabel?: string }) {
   const { book, saveIngredient } = useBook();
   const [d, setD] = useState(start);
   const [price, setPrice] = useState(isNew && !start.price ? '' : String(start.price));
@@ -24,6 +24,8 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, saveLabel = 'S
   const [yld, setYld] = useState(String(start.yield));
   const [perCup, setPerCup] = useState(start.gPerCup ? String(start.gPerCup) : '');
   const [tried, setTried] = useState(false);
+  // Most people only need a price and a pack size, so the rest waits until asked for.
+  const [more, setMore] = useState(!isNew);
 
   const pack = d.kind === 'pack';
   const dim = UNITS[d.unit].d;
@@ -65,20 +67,21 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, saveLabel = 'S
   return (
     <View style={{ gap: Spacing.lg }}>
       <Field label="Name" value={d.name} maxLength={100} onChangeText={(name) => setD({ ...d, name })} placeholder={pack ? 'e.g. Paper box' : 'e.g. Ground pork'} error={show('name')} />
-      <Toggle
+      {fixedKind ? null : <Toggle
         label="This is packaging"
         value={pack}
         onValueChange={(v) => setD({ ...d, kind: v ? 'pack' : 'ing', unit: v && UNITS[d.unit].d !== 'c' ? 'pc' : d.unit })}
-      />
+      />}
       <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
         <View style={{ flex: 1 }}><Field label="Price you pay" prefix={symbolOf(book.settings.currency)} keyboardType="decimal-pad" value={price} onChangeText={setPrice} error={show('price')} /></View>
         <View style={{ flex: 1 }}><Field label="For how much" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} suffix={UNITS[d.unit].label} error={show('amount')} /></View>
       </Row>
       <Choices label="Unit" options={units.map((u) => ({ key: u, label: UNITS[u].label }))} value={d.unit} onChange={(unit) => setD({ ...d, unit })} />
-      {!pack ? (
+      {!pack && !more ? <Button small kind="plain" title="Peel, trim or measure in cups? ›" onPress={() => setMore(true)} /> : null}
+      {!pack && more ? (
         <Field label="Usable part" hint="After peeling, trimming or bones. 100% if nothing is thrown away." suffix="%" keyboardType="decimal-pad" value={yld} onChangeText={setYld} error={show('yld')} />
       ) : null}
-      {!pack && dim !== 'c' ? (
+      {!pack && more && dim !== 'c' ? (
         <Field label="Grams in one cup (optional)" hint="Only needed if you buy it by weight but measure it in cups or spoons, or the other way around." suffix="g" keyboardType="decimal-pad" value={perCup} onChangeText={setPerCup} />
       ) : null}
       {tried && !valid ? <T kind="small" muted>Fill in the fields marked above to save.</T> : null}

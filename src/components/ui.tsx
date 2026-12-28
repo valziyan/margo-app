@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { LIMITS } from '@/core/limits';
 import type { Status } from '@/core/types';
-import { num, STATUS_LABEL } from '@/core/costing';
+import { num, statusLabel } from '@/core/costing';
 import { useTheme } from '@/hooks/use-theme';
 import { amountText, symbolOf } from '@/lib/format';
 
@@ -94,13 +94,13 @@ export function AddButton({ count, max, ...rest }: Omit<Parameters<typeof Button
   );
 }
 
-export function Chip({ status }: { status: Status }) {
+export function Chip({ status, simple }: { status: Status; simple?: boolean }) {
   const t = useTheme();
   const map = { ok: [t.okBg, t.ok], low: [t.lowBg, t.low], loss: [t.badBg, t.bad], none: [t.noneBg, t.muted], incomplete: [t.lowBg, t.low] } as const;
   const [bg, fg] = map[status];
   return (
     <View style={[styles.chip, { backgroundColor: bg }]}>
-      <Text style={[styles.chipText, { color: fg }]}>{STATUS_LABEL[status]}</Text>
+      <Text style={[styles.chipText, { color: fg }]}>{statusLabel(status, simple)}</Text>
     </View>
   );
 }

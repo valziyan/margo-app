@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, stepTimes, toBase, usedIn } from './costing';
+import { calcRecipe, comboCalc, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
@@ -72,10 +72,29 @@ describe('calcRecipe', () => {
     expect(c.feeAmt).toBeCloseTo(3, 10);
   });
 
-  it('skips business costs when the recipe opts out', () => {
+  it('counts only ingredients and packaging in a simple cost', () => {
     const b = book();
-    const r = { ...rec(b, 'siomai'), useBiz: false };
-    expect(calcRecipe(b, r).bizPc).toBe(0);
+    b.settings.costs.find((x) => x.type === 'pct')!.on = true;
+    const c = calcRecipe(b, { ...rec(b, 'siomai'), useBiz: false });
+    expect(c.perPc).toBeCloseTo(c.ingBatch / 10 + c.packPc, 9);
+    expect([c.gasBatch, c.laborBatch, c.otherBatch, c.bizPc, c.fee]).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('moves the margin with the kind of cost, but keeps one the person chose', () => {
+    const b = book();
+    const simple = withFullCost(rec(b, 'siomai'), false, b.settings);
+    expect(simple).toMatchObject({ useBiz: false, modeVal: SIMPLE_MARGIN, gasMin: 40 });
+    expect(withFullCost(simple, true, b.settings)).toMatchObject({ useBiz: true, modeVal: 50 });
+    expect(withFullCost({ ...simple, modeVal: 70 }, true, b.settings).modeVal).toBe(70);
+  });
+
+  it('starts new recipes simple until most of the seller\'s own use the full cost', () => {
+    const b = book();
+    expect(startsFull(b)).toBe(false);
+    const own = { ...rec(b, 'flan'), ex: false };
+    const simple = { ...own, useBiz: false };
+    expect(startsFull({ ...b, recipes: [own, simple] })).toBe(true);
+    expect(startsFull({ ...b, recipes: [own, simple, simple] })).toBe(false);
   });
 
   it('flags a loss and has no break-even without a price', () => {
@@ -168,6 +187,15 @@ describe('comboCalc', () => {
     ]);
   });
 
+  it('keeps the simple share when a product counts only ingredients', () => {
+    const b = book();
+    b.recipes = b.recipes.map((r) => ({ ...withFullCost(r, false, b.settings), price: 0 }));
+    const k = comboCalc(b, b.combos[0]);
+    expect(k.simple).toBe(true);
+    expect(k.suggested).toBeLessThan(k.sepItems);
+    expect(k.suggested).toBeGreaterThan(k.cost * 2);
+  });
+
   it('never suggests more than buying separately', () => {
     const b = book();
     const k = comboCalc(b, b.combos[0]);
@@ -206,6 +234,14 @@ describe('monthlyTarget', () => {
     expect(t.month).toBe(2300);
     expect(t.piecesPerMonth).toBe(46);
     expect(t.piecesPerDay).toBe(2);
+  });
+});
+
+describe('monthlyTarget with simple costs', () => {
+  it('gives no daily target from recipes that leave out gas and labor', () => {
+    const b = book();
+    b.recipes = b.recipes.map((r) => ({ ...r, useBiz: false }));
+    expect(monthlyTarget(b).piecesPerDay).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import { Appearance } from 'react-native';
 
-import { BIZ, openApp, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
+import { BIZ, openApp, own, pick, screen, seed, store, tap, turnOn, type, wait } from '../app';
 
 beforeEach(() => store.reset());
 afterEach(() => jest.restoreAllMocks());
@@ -22,6 +22,7 @@ describe('home', () => {
 
   test('the starting rates reminder goes away once checked', async () => {
     seed();
+    own('flan');
     await openApp('/');
     await tap('They look right');
     expect(settings().ratesChecked).toBe(true);

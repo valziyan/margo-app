@@ -120,6 +120,7 @@ export interface RecipeResult {
   laborBatch: number;
   otherBatch: number;
   bizPc: number;
+  /** False when only ingredients and packaging are counted. */
   useBiz: boolean;
   /** Payment fee as a fraction, e.g. 0.02. */
   fee: number;
@@ -142,6 +143,27 @@ export interface RecipeResult {
   empty: boolean;
 }
 
+/**
+ * Share of the price to keep when only ingredients and packaging are counted. Food costs of 30 to 35% are
+ * the usual target, and the rest has to pay for gas, time and bills as well as profit.
+ */
+export const SIMPLE_MARGIN = 65;
+
+/** True when gas, labor, other costs and bills are part of the recipe's cost. */
+export const isFull = (r: Pick<Recipe, 'useBiz'>): boolean => r.useBiz !== false;
+
+/** New recipes start simple, unless the seller already uses the full cost for at least half of their own. */
+export function startsFull(book: Book): boolean {
+  const own = book.recipes.filter((r) => !r.ex);
+  return own.length > 0 && own.filter(isFull).length * 2 >= own.length;
+}
+
+/** Switches between simple and full cost. The margin follows, unless the person chose their own. */
+export function withFullCost(r: Recipe, full: boolean, s: Settings): Recipe {
+  const [from, to] = full ? [SIMPLE_MARGIN, num(s.targetMargin)] : [num(s.targetMargin), SIMPLE_MARGIN];
+  return { ...r, useBiz: full, modeVal: isFull(r) !== full && r.mode === 'margin' && num(r.modeVal) === from ? to : r.modeVal };
+}
+
 export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   const s = book.settings;
   const servings = Math.max(1, num(r.servings) || 1);
@@ -154,17 +176,19 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   });
   const ingBatch = lines.reduce((a, b) => a + b.cost, 0);
   const packPc = packs.reduce((a, b) => a + b.cost, 0);
-  const gasBatch = num(r.gasMin) * gasPerMin(s);
-  const laborBatch = num(r.laborMin) * laborPerMin(s);
-  const otherBatch = (r.others ?? []).reduce((a, o) => a + num(o.amount), 0);
+  // A simple cost ignores these but keeps what was typed, so switching back loses nothing.
+  const useBiz = isFull(r);
+  const others = useBiz ? (r.others ?? []) : [];
+  const gasBatch = useBiz ? num(r.gasMin) * gasPerMin(s) : 0;
+  const laborBatch = useBiz ? num(r.laborMin) * laborPerMin(s) : 0;
+  const otherBatch = others.reduce((a, o) => a + num(o.amount), 0);
   const B = biz(s);
-  const useBiz = r.useBiz !== false;
   const bizPc = useBiz ? B.monthPc + B.piece + B.batch / servings : 0;
   const fee = useBiz ? B.pct / 100 : 0;
   const perPc = (ingBatch + gasBatch + laborBatch + otherBatch) / servings + packPc + bizPc;
   const batchTotal = perPc * servings;
   const mv = num(r.modeVal);
-  const empty = !r.lines?.length && !r.packs?.length && !(r.others ?? []).some((o) => num(o.amount) > 0);
+  const empty = !r.lines?.length && !r.packs?.length && !others.some((o) => num(o.amount) > 0);
   const rawDirect =
     empty || perPc <= 0
       ? 0
@@ -220,7 +244,11 @@ export function usedIn(book: Book, ingId: string): string[] {
     .map((r) => r.name || 'Untitled recipe');
 }
 
-export const STATUS_LABEL: Record<Status, string> = {
+/** What a status is called. Without gas, labor and bills, Margo can't promise a profit. */
+export const statusLabel = (status: Status, simple = false): string =>
+  simple && status === 'ok' ? 'Good price' : simple && status === 'low' ? 'Low price' : STATUS_LABEL[status];
+
+const STATUS_LABEL: Record<Status, string> = {
   ok: 'Good profit',
   low: 'Low profit',
   loss: 'Losing money',
@@ -255,6 +283,8 @@ export interface ComboResult {
   save: number;
   breakEvenPrice: number;
   share: { name: string; qty: number; cost: number; part: number; profit: number }[];
+  /** A product in it counts only ingredients and packaging. */
+  simple: boolean;
   status: Status;
 }
 
@@ -272,14 +302,16 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const extrasCost = extras.reduce((a, x) => a + x.cost, 0);
   const cost = items.reduce((a, x) => a + x.cost, 0) + extrasCost;
   const sepItems = items.reduce((a, x) => a + x.sep, 0);
-  const m = Math.min(95, num(s.targetMargin)) / 100;
+  const simple = items.some((x) => !x.result.useBiz);
+  const target = Math.min(95, simple ? Math.max(SIMPLE_MARGIN, num(s.targetMargin)) : num(s.targetMargin));
+  const m = target / 100;
   const step = num(s.roundTo) || 1;
   const targetPrice = cost > 0 ? roundUp(cost / Math.max(0.05, 1 - m - fee), step) : 0;
   const beRound = cost > 0 ? roundUp(cost / Math.max(0.05, 1 - fee), step) : 0;
   let suggested = targetPrice;
   let suggestion: ComboResult['suggestion'] = 'target';
-  if (sepItems > 0 && targetPrice > sepItems) {
-    // The target margin would make the combo dearer than buying separately.
+  if (sepItems > 0 && targetPrice >= sepItems) {
+    // The target margin would make the combo no cheaper than buying separately.
     const deal = tidy(Math.floor((sepItems * 0.9) / step + 1e-9) * step);
     if (deal >= beRound) {
       suggested = deal;
@@ -303,12 +335,12 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const incomplete = items.length < (cb.items ?? []).length || items.some((x) => x.result.empty || x.result.errors > 0);
   const status: Status = incomplete
     ? 'incomplete'
-    : !(price > 0) ? 'none' : profit < 0 ? 'loss' : margin < num(s.targetMargin) - 0.05 ? 'low' : 'ok';
+    : !(price > 0) ? 'none' : profit < 0 ? 'loss' : margin < target - 0.05 ? 'low' : 'ok';
   return {
     items, extras, cost, sepItems, suggested, suggestion, price, fee, feeAmt, profit, margin, sepProfit,
     save: sepItems - price,
     breakEvenPrice: cost > 0 ? Math.ceil(cost / (1 - fee)) : 0,
-    share, status,
+    share, simple, status,
   };
 }
 
@@ -426,7 +458,9 @@ export interface MonthlyTarget {
 export function monthlyTarget(book: Book): MonthlyTarget {
   const B = biz(book.settings);
   const openDays = Math.max(1, num(book.settings.openDays) || 26);
-  const priced = book.recipes.map((r) => calcRecipe(book, r)).filter((c) => c.price > 0 && c.status !== 'incomplete');
+  const priced = book.recipes.map((r) => calcRecipe(book, r))
+    // What is left after ingredients alone also has to pay for gas and labor, so it can't be used here.
+    .filter((c) => c.useBiz && c.price > 0 && c.status !== 'incomplete');
   const avgProfit = priced.length ? priced.reduce((a, c) => a + c.profit, 0) / priced.length : NaN;
   const piecesPerMonth = B.month && avgProfit > 0 ? Math.ceil(B.month / (avgProfit + B.monthPc) - 1e-9) : null;
   return {
