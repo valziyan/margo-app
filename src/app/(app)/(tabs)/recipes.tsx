@@ -1,14 +1,19 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Button, Card, Chip, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Chip, Field, Row, Screen, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { calcRecipe, comboCalc } from '@/core/costing';
 import { newId, useBook } from '@/data/book';
 import { money, pct, price } from '@/lib/format';
+import { search } from '@/lib/search';
 
 export default function Recipes() {
   const { book } = useBook();
+  const [q, setQ] = useState('');
+  const recipes = search(book.recipes, q);
+  const combos = search(book.combos, q);
   const cur = book.settings.currency;
   // Nothing is saved until the person types a name or adds an ingredient.
   const add = () => router.push({ pathname: '/recipe/[id]', params: { id: newId(), isNew: '1' } });
@@ -27,7 +32,9 @@ export default function Recipes() {
           <Button title="Make your first recipe" onPress={add} />
         </Card>
       ) : null}
-      {book.recipes.map((r) => {
+      {q || book.recipes.length + book.combos.length > 6 ? <Field label="Search recipes" value={q} onChangeText={setQ} placeholder="e.g. siomai" autoCorrect={false} /> : null}
+      {q.trim() && !recipes.length && !combos.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
+      {recipes.map((r) => {
         const c = calcRecipe(book, r);
         const known = !c.empty && !c.errors;
         return (
@@ -35,14 +42,14 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{r.name || 'Untitled recipe'}</T>
-                <Chip status={c.status} simple={!c.useBiz} />
+                <Chip status={c.status} simple={!c.useBiz || c.billsOut} />
               </Row>
-              <Row style={{ gap: Spacing.xl }}>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.xl, rowGap: Spacing.sm }}>
                 <Fig label={`Cost per ${r.unitName || 'piece'}`} value={known ? money(c.perPc, cur) : '–'} />
                 <Fig label="Price" value={c.price ? price(c.price, cur) : '–'} />
-                <Fig label={c.useBiz ? 'Margin' : 'You keep'} value={c.price && known ? pct(c.margin) : '–'} />
+                <Fig label={c.useBiz && !c.billsOut ? 'Margin' : 'You keep'} value={c.price && known ? pct(c.margin) : '–'} />
               </Row>
-              {c.useBiz ? null : <T kind="small" muted>Ingredients and packaging only</T>}
+              {!c.useBiz ? <T kind="small" muted>Ingredients and packaging only</T> : c.billsOut ? <T kind="small" muted>Monthly bills not included</T> : null}
             </Card>
           </Pressable>
         );
@@ -55,7 +62,7 @@ export default function Recipes() {
         </Row>
       ) : null}
       {book.recipes.length && !book.combos.length ? <T muted>Sell products together for one price, and see if it still earns.</T> : null}
-      {book.combos.map((cb) => {
+      {combos.map((cb) => {
         const k = comboCalc(book, cb);
         const known = k.status !== 'incomplete';
         return (
@@ -63,9 +70,9 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{cb.name || 'Untitled combo'}</T>
-                <Chip status={k.status} simple={k.simple} />
+                <Chip status={k.status} simple={k.simple || k.billsOut} />
               </Row>
-              <Row style={{ gap: Spacing.xl }}>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.xl, rowGap: Spacing.sm }}>
                 <Fig label="Cost" value={known ? money(k.cost, cur) : '–'} />
                 <Fig label="Price" value={k.price ? price(k.price, cur) : '–'} />
                 <Fig label="One by one" value={known ? price(k.sepItems, cur) : '–'} />

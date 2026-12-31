@@ -34,7 +34,7 @@ export default function Welcome() {
     <Screen>
       <View style={{ gap: Spacing.sm, marginTop: Spacing.lg }}>
         <T kind="title">{canCancel ? 'Set up your new business' : 'Welcome to Margo'}</T>
-        <T muted>Two quick questions, then you can price your first product.</T>
+        <T muted>Two quick questions, then you can price your products.</T>
       </View>
       <Card style={{ gap: Spacing.lg }}>
         <Field label="Shop name" maxLength={60} placeholder="e.g. Ate Lina's Kitchen" value={shop} onChangeText={setShop} />

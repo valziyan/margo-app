@@ -122,7 +122,7 @@ export function AccountProvider({ uid, children }: { uid: string; children: Reac
         const id = newId();
         const bizRef = businessDoc(uid, id);
         // Same currency and rates as a starting point; the welcome questions let them change it.
-        const settings = { ...JSON.parse(JSON.stringify(base)), shop: name.trim(), costs: startingRates(base.currency, DEFAULT_SETTINGS).costs, channels: DEFAULT_SETTINGS.channels, ratesChecked: false };
+        const settings = { ...JSON.parse(JSON.stringify(base)), shop: name.trim(), costs: startingRates(base.currency, DEFAULT_SETTINGS).costs, channels: DEFAULT_SETTINGS.channels, ratesChecked: false, salesKnown: false };
         // Copies the list already on the phone, so it works offline. Batches hold up to 500 writes,
         // so a long list goes in several. Writes are queued, not awaited.
         const writes: ((b: Batch) => void)[] = [

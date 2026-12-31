@@ -4,9 +4,9 @@ appId: com.valziyan.margo
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: Cost my first product
+    visible: Cost a product
     timeout: 60000
-- tapOn: Cost my first product
+- tapOn: Cost a product
 - extendedWaitUntil:
     visible: Welcome to Margo
     timeout: 30000

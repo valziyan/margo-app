@@ -42,6 +42,11 @@ export function toBase(qty: number, unit: UnitId, i: Ingredient): number | null 
   return null;
 }
 
+/** False when one is counted and the other is weighed or poured, so no cup weight can link them. */
+export function unitsFit(unit: UnitId, i: Pick<Ingredient, 'unit'>): boolean {
+  return (UNITS[unit].d === 'c') === (UNITS[i.unit].d === 'c');
+}
+
 export type LineError = 'missing' | 'convert' | 'price';
 
 export interface LineCost {
@@ -68,6 +73,18 @@ export function laborPerMin(s: Settings): number {
   return num(s.wageHours) > 0 ? num(s.wageDay) / (num(s.wageHours) * 60) : 0;
 }
 
+/** What new businesses start with. Nobody chose it, so it is not a real answer. */
+const STARTING_UNITS = 600;
+
+/** True when bills can be shared across what the seller sells. People who set this up before the question existed count as knowing. */
+export function knowsSales(s: Settings): boolean {
+  return s.salesKnown ?? (!!s.ratesChecked || num(s.monthlyUnits) !== STARTING_UNITS);
+}
+
+/** Pieces sold on a selling day, from the monthly number that is saved. */
+export const perDay = (s: Pick<Settings, 'monthlyUnits' | 'openDays'>): number =>
+  Math.round((num(s.monthlyUnits) / Math.max(1, num(s.openDays) || 26)) * 10) / 10;
+
 export interface BizCosts {
   month: number;
   units: number;
@@ -84,7 +101,7 @@ export function biz(s: Settings): BizCosts {
   const sum = (t: string) => cs.filter((c) => c.type === t).reduce((a, c) => a + num(c.amount), 0);
   const units = Math.max(1, num(s.monthlyUnits) || 1);
   const month = sum('month');
-  return { month, units, monthPc: month / units, batch: sum('batch'), piece: sum('piece'), pct: Math.min(90, sum('pct')) };
+  return { month, units, monthPc: knowsSales(s) ? month / units : 0, batch: sum('batch'), piece: sum('piece'), pct: Math.min(90, sum('pct')) };
 }
 
 /** Round a price up to the shop's rounding step. */
@@ -122,6 +139,8 @@ export interface RecipeResult {
   bizPc: number;
   /** False when only ingredients and packaging are counted. */
   useBiz: boolean;
+  /** There are monthly bills, but they are not in this full cost because sales are not known. */
+  billsOut: boolean;
   /** Payment fee as a fraction, e.g. 0.02. */
   fee: number;
   feeAmt: number;
@@ -184,6 +203,7 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
   const otherBatch = others.reduce((a, o) => a + num(o.amount), 0);
   const B = biz(s);
   const bizPc = useBiz ? B.monthPc + B.piece + B.batch / servings : 0;
+  const billsOut = useBiz && B.month > 0 && !knowsSales(s);
   const fee = useBiz ? B.pct / 100 : 0;
   const perPc = (ingBatch + gasBatch + laborBatch + otherBatch) / servings + packPc + bizPc;
   const batchTotal = perPc * servings;
@@ -232,7 +252,7 @@ export function calcRecipe(book: Book, r: Recipe): RecipeResult {
     { key: 'business', label: 'Business costs', amount: bizPc },
   ];
   return {
-    servings, lines, packs, ingBatch, packPc, gasBatch, laborBatch, otherBatch, bizPc, useBiz, fee, feeAmt,
+    servings, lines, packs, ingBatch, packPc, gasBatch, laborBatch, otherBatch, bizPc, useBiz, billsOut, fee, feeAmt,
     perPc, batchTotal, suggested, price, profit, margin, markup, breakEven, foodCost, channels, parts, status, errors, empty,
   };
 }
@@ -269,7 +289,7 @@ export interface ComboResult {
   items: { recipe: Recipe; result: RecipeResult; qty: number; cost: number; sep: number }[];
   extras: { name: string; cost: number }[];
   cost: number;
-  /** What the products cost the customer when bought separately. */
+  /** What everything costs the customer when bought separately. Extras have no price of their own, so they count at cost. */
   sepItems: number;
   suggested: number;
   /** Why the suggested price was picked. */
@@ -285,6 +305,8 @@ export interface ComboResult {
   share: { name: string; qty: number; cost: number; part: number; profit: number }[];
   /** A product in it counts only ingredients and packaging. */
   simple: boolean;
+  /** Monthly bills are not in its cost, because sales are not known. */
+  billsOut: boolean;
   status: Status;
 }
 
@@ -301,7 +323,8 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const extras = (cb.extras ?? []).map((e) => ({ name: e.name, cost: num(e.cost) }));
   const extrasCost = extras.reduce((a, x) => a + x.cost, 0);
   const cost = items.reduce((a, x) => a + x.cost, 0) + extrasCost;
-  const sepItems = items.reduce((a, x) => a + x.sep, 0);
+  const products = items.reduce((a, x) => a + x.sep, 0);
+  const sepItems = products + extrasCost;
   const simple = items.some((x) => !x.result.useBiz);
   const target = Math.min(95, simple ? Math.max(SIMPLE_MARGIN, num(s.targetMargin)) : num(s.targetMargin));
   const m = target / 100;
@@ -310,9 +333,9 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const beRound = cost > 0 ? roundUp(cost / Math.max(0.05, 1 - fee), step) : 0;
   let suggested = targetPrice;
   let suggestion: ComboResult['suggestion'] = 'target';
-  if (sepItems > 0 && targetPrice >= sepItems) {
+  if (products > 0 && targetPrice >= sepItems) {
     // The target margin would make the combo no cheaper than buying separately.
-    const deal = tidy(Math.floor((sepItems * 0.9) / step + 1e-9) * step);
+    const deal = tidy(Math.floor((products * 0.9 + extrasCost) / step + 1e-9) * step);
     if (deal >= beRound) {
       suggested = deal;
       suggestion = 'discount';
@@ -329,7 +352,7 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
     items.reduce((a, x) => a + ((x.result.price || x.result.suggested) * (1 - fee) - x.result.perPc) * x.qty, 0) -
     extrasCost;
   const share = items.map((x) => {
-    const part = sepItems > 0 ? price * (x.sep / sepItems) : 0;
+    const part = products > 0 ? price * (x.sep / products) : 0;
     return { name: x.recipe.name, qty: x.qty, cost: x.cost, part, profit: part - part * fee - x.cost };
   });
   const incomplete = items.length < (cb.items ?? []).length || items.some((x) => x.result.empty || x.result.errors > 0);
@@ -340,7 +363,7 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
     items, extras, cost, sepItems, suggested, suggestion, price, fee, feeAmt, profit, margin, sepProfit,
     save: sepItems - price,
     breakEvenPrice: cost > 0 ? Math.ceil(cost / (1 - fee)) : 0,
-    share, simple, status,
+    share, simple, billsOut: items.some((x) => x.result.billsOut), status,
   };
 }
 
@@ -447,7 +470,7 @@ export function orderCalc(book: Book, r: Recipe, c: RecipeResult): OrderResult {
 export interface MonthlyTarget {
   /** Monthly business costs that are switched on. */
   month: number;
-  /** Pieces a month to cover them at the average profit, or null when nothing is priced at a profit. */
+  /** Pieces a month to cover them with what each one leaves before bills, or null when nothing leaves anything. */
   piecesPerMonth: number | null;
   piecesPerDay: number | null;
   billsPerDay: number;
@@ -461,8 +484,8 @@ export function monthlyTarget(book: Book): MonthlyTarget {
   const priced = book.recipes.map((r) => calcRecipe(book, r))
     // What is left after ingredients alone also has to pay for gas and labor, so it can't be used here.
     .filter((c) => c.useBiz && c.price > 0 && c.status !== 'incomplete');
-  const avgProfit = priced.length ? priced.reduce((a, c) => a + c.profit, 0) / priced.length : NaN;
-  const piecesPerMonth = B.month && avgProfit > 0 ? Math.ceil(B.month / (avgProfit + B.monthPc) - 1e-9) : null;
+  const left = priced.length ? priced.reduce((a, c) => a + c.profit, 0) / priced.length + B.monthPc : NaN;
+  const piecesPerMonth = B.month && left > 0 ? Math.ceil(B.month / left - 1e-9) : null;
   return {
     month: B.month,
     piecesPerMonth,

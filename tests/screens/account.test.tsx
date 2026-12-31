@@ -64,7 +64,7 @@ describe('starting without an account', () => {
   const G = 'users/guest/businesses/main';
   const costOneProduct = async () => {
     await openApp('/', { signedIn: false });
-    await tap('Cost my first product');
+    await tap('Cost a product');
     await wait();
     await tap('Start with a blank list');
     await wait();
@@ -100,7 +100,7 @@ describe('starting without an account', () => {
   test.each([['edited', 2], ['untouched', 1]])('%s examples move only if the guest worked on them', async (what, count) => {
     seed();
     await openApp('/', { signedIn: false });
-    await tap('Cost my first product');
+    await tap('Cost a product');
     await wait();
     await tap('Start with examples');
     await wait();

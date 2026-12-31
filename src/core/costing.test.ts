@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
+import { knowsSales, calcRecipe, comboCalc, unitsFit, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
 // Expected numbers come from the web prototype's calc() on the same example data.
-const book = () => exampleBook(0);
+const book = () => {
+  const b = exampleBook(0);
+  b.settings.salesKnown = true;
+  return b;
+};
 const rec = (b: Book, id: string) => b.recipes.find((r) => r.id === id) as Recipe;
 
 describe('units and yield', () => {
@@ -172,12 +176,13 @@ describe('small currencies and own targets', () => {
 });
 
 describe('comboCalc', () => {
-  it('matches the prototype for the merienda set', () => {
+  it('costs the merienda set as the prototype does', () => {
     const b = book();
     const k = comboCalc(b, b.combos[0]);
     expect(k.cost).toBeCloseTo(194.6437091503268, 9);
-    expect(k.sepItems).toBe(270);
-    expect(k.suggested).toBe(240);
+    // ₱270 for the two products, and the drink at the ₱18 it costs. The prototype left the drink out.
+    expect(k.sepItems).toBe(288);
+    expect(k.suggested).toBe(260);
     expect(k.suggestion).toBe('discount');
     expect(k.breakEvenPrice).toBe(195);
     expect(k.status).toBe('low');
@@ -200,6 +205,69 @@ describe('comboCalc', () => {
     const b = book();
     const k = comboCalc(b, b.combos[0]);
     expect(k.suggested).toBeLessThanOrEqual(k.sepItems);
+  });
+});
+
+describe('combo extras', () => {
+  const withWater = (cost: number) => {
+    const b = book();
+    return { b, k: comboCalc(b, { id: 'x', name: '', items: [{ recipeId: 'siomai', qty: 1 }], extras: [{ name: 'Water', cost }], price: 0 }) };
+  };
+  it('never prices a product with an extra below the extra it comes with', () => {
+    const { k } = withWater(20);
+    // 10% off the ₱150 siomai, then the water at what it cost.
+    expect(k.suggestion).toBe('discount');
+    expect(k.sepItems).toBe(170);
+    expect(k.suggested).toBe(155);
+  });
+  it('counts the extra in what the customer saves', () => {
+    const { b } = withWater(20);
+    const k = comboCalc(b, { id: 'x', name: '', items: [{ recipeId: 'siomai', qty: 1 }], extras: [{ name: 'Water', cost: 20 }], price: 160 });
+    expect(k.save).toBe(10);
+  });
+});
+
+describe('unit changes', () => {
+  it('tells a count apart from a missing cup weight', () => {
+    const b = book();
+    const pork = b.ingredients.find((i) => i.id === 'pork')!;
+    expect(unitsFit('g', { ...pork, unit: 'pc' })).toBe(false);
+    expect(unitsFit('cup', pork)).toBe(true);
+  });
+});
+
+describe('sales the seller does not know yet', () => {
+  const unknown = () => {
+    const b = book();
+    b.settings.salesKnown = false;
+    return b;
+  };
+  it('leaves monthly bills out of the cost, and says so', () => {
+    const known = calcRecipe(book(), rec(book(), 'siomai'));
+    const c = calcRecipe(unknown(), rec(book(), 'siomai'));
+    expect(known.perPc - c.perPc).toBeCloseTo(2300 / 600, 9);
+    expect([known.billsOut, c.billsOut]).toEqual([false, true]);
+    expect(comboCalc(unknown(), book().combos[0]).billsOut).toBe(true);
+  });
+  it('has nothing to leave out when there are no monthly bills', () => {
+    const b = unknown();
+    b.settings.costs = [];
+    expect(calcRecipe(b, rec(b, 'siomai')).billsOut).toBe(false);
+  });
+  it('gives the same daily target either way', () => {
+    expect(monthlyTarget(unknown()).piecesPerDay).toBe(monthlyTarget(book()).piecesPerDay);
+  });
+  it('still gives a target when the share of bills makes every product a loss', () => {
+    const b = book();
+    b.settings.monthlyUnits = 10;
+    expect(monthlyTarget(b).piecesPerDay).toBe(monthlyTarget(book()).piecesPerDay);
+  });
+  it('keeps the numbers of people who set them before this question existed', () => {
+    const s = { ...book().settings, salesKnown: undefined };
+    expect(knowsSales(s)).toBe(false);
+    expect(knowsSales({ ...s, ratesChecked: true })).toBe(true);
+    expect(knowsSales({ ...s, monthlyUnits: 900 })).toBe(true);
+    expect(knowsSales({ ...s, ratesChecked: true, salesKnown: false })).toBe(false);
   });
 });
 

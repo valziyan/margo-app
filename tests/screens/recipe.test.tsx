@@ -183,9 +183,13 @@ test('a recipe with a deleted ingredient explains the problem instead of a wrong
   expect(screen.queryByText(/^Suggested price per/)).toBeNull();
   await tap(/^Missing ingredient/);
   await tap(/^Eggs/);
+  // It was in grams and eggs are counted, so the old number means nothing.
+  await tap('Done');
+  expect(screen.getByText('Enter how much you use.')).toBeOnTheScreen();
+  await type('How much one batch uses', '3');
   await tap('Done');
   await wait();
-  expect(siomai().lines.at(-1).ingId).toBe('egg');
+  expect(siomai().lines.at(-1)).toMatchObject({ ingId: 'egg', qty: 3, unit: 'pc' });
 });
 
 test('a link to a recipe that no longer exists says so', async () => {

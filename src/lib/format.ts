@@ -37,7 +37,8 @@ export function pct(n: number): string {
 }
 
 export function qty(n: number): string {
-  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  // 0.125 of a box must not read as 0.13, or 0.004 kg as nothing.
+  return n.toLocaleString('en-US', Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
 }
 
 /** "₱48 of every ₱100 you sell is profit." */
@@ -46,6 +47,14 @@ export function marginWords(margin: number, currency: string): string {
   if (!Number.isFinite(margin)) return '';
   if (margin < 0) return 'You lose money on each one.';
   return `${s}${Math.round(margin)} of every ${s}100 you sell is profit.`;
+}
+
+/** Like marginWords, for a full cost that leaves out monthly bills. */
+export function beforeBillsWords(share: number, currency: string): string {
+  const s = symbolOf(currency);
+  if (!Number.isFinite(share)) return '';
+  if (share < 0) return 'You lose money on each one.';
+  return `${s}${Math.round(share)} of every ${s}100 is left for bills and profit.`;
 }
 
 /** Like marginWords, for a cost that counts only ingredients and packaging. */

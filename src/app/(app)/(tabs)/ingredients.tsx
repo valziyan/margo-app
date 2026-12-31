@@ -9,15 +9,14 @@ import type { Ingredient } from '@/core/types';
 import { BASE_LABEL, UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
 import { money, qty, unitMoney } from '@/lib/format';
+import { search } from '@/lib/search';
 
 export default function Ingredients() {
   const { book } = useBook();
   const [q, setQ] = useState('');
   const cur = book.settings.currency;
   const add = () => router.push({ pathname: '/ingredient/[id]', params: { id: 'new' } });
-  const found = book.ingredients
-    .filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const found = search(book.ingredients, q);
 
   const note = (i: Ingredient) => {
     const cpb = costPerBase(i);
@@ -41,7 +40,7 @@ export default function Ingredients() {
           <Button title="Add your first ingredient" onPress={add} />
         </Card>
       ) : null}
-      {book.ingredients.length > 6 ? <Field label="Search" value={q} onChangeText={setQ} placeholder="e.g. milk" autoCorrect={false} /> : null}
+      {q || book.ingredients.length > 6 ? <Field label="Search" value={q} onChangeText={setQ} placeholder="e.g. milk" autoCorrect={false} /> : null}
       {q.trim() && !found.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
       {([['ing', 'Food'], ['pack', 'Packaging']] as const).map(([kind, title]) => {
         const items = found.filter((i) => i.kind === kind);

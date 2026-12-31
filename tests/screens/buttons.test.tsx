@@ -41,10 +41,20 @@ test('a business with no rates yet is asked to add them, not to check them', asy
   expect(settings().ratesChecked).toBe(true);
 });
 
+test('Home can always start another product', async () => {
+  seed();
+  own('siomai');
+  await openApp('/');
+  await tap('Cost a product');
+  await type('Product name', 'Turon');
+  await wait();
+  expect(Object.values(store.list(`${BIZ}/recipes`)).map((r) => r.name)).toContain('Turon');
+});
+
 test('Home leads an empty shop to its first recipe', async () => {
   seed({ examples: false });
   await openApp('/');
-  await tap('Make a recipe');
+  await tap('Cost a product');
   await type('Product name', 'Puto');
   await wait();
   expect(Object.values(store.list(`${BIZ}/recipes`))).toMatchObject([{ name: 'Puto' }]);
@@ -63,8 +73,8 @@ test('gas, wages and sales amounts all save', async () => {
   await openApp('/costs');
   await type('Hours of cooking from one tank', '40');
   await type('Hours in that day', '99');
-  await type('Pieces you sell in a month', '1500');
   await type('Days you sell in a month', '20');
+  await type('How many you sell in a day', '75');
   await wait();
   expect(settings()).toMatchObject({ lpgHours: 40, wageHours: 24, monthlyUnits: 1500, openDays: 20 });
 });

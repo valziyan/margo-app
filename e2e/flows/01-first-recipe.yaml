@@ -6,9 +6,9 @@ appId: com.valziyan.margo
     element: Start with a blank list
 - tapOn: Start with a blank list
 - extendedWaitUntil:
-    visible: Make a recipe
+    visible: Cost a product
     timeout: 20000
-- tapOn: Make a recipe
+- tapOn: Cost a product
 - tapOn: Product name
 - inputText: Chicken adobo
 # Longer than the half second before it saves.
@@ -38,6 +38,15 @@ appId: com.valziyan.margo
 - scrollUntilVisible:
     element: \+ Add gas, labor and bills
 - tapOn: \+ Add gas, labor and bills
+# Bills stay out of the cost until there is a number to share them over.
+- scrollUntilVisible:
+    element: I have a rough idea
+- tapOn: I have a rough idea
+- scrollUntilVisible:
+    element: How many you sell in a day
+- tapOn: How many you sell in a day
+- inputText: "50"
+- hideKeyboard
 - scrollUntilVisible:
     element: Full cost per piece
 # Close the app fully. Everything must still be there.

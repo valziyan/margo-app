@@ -9,7 +9,7 @@ import { currencyOf } from '@/core/currency';
 import type { Settings } from '@/core/types';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
-import { marginWords, symbolOf } from '@/lib/format';
+import { marginWords } from '@/lib/format';
 
 /** The open business: its name, currency, and how prices are set. */
 export default function Pricing() {
@@ -56,7 +56,7 @@ export default function Pricing() {
             />
           </>
         ) : null}
-        <NumField label="Round prices up to the nearest" hint="Suggested prices end on this step." prefix={symbolOf(s.currency)} required value={v.roundTo} onChange={(roundTo) => set({ roundTo })} />
+        <NumField label="Round prices up to the nearest" hint="Suggested prices end on this step." currency={s.currency} required value={v.roundTo} onChange={(roundTo) => set({ roundTo })} />
       </Card>
     </Screen>
   );
