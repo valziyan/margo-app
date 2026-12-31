@@ -5,6 +5,7 @@ set -uo pipefail
 export MAESTRO_CLI_NO_ANALYTICS=1
 out="${E2E_OUT:-e2e-output}"
 mkdir -p "$out"
+maestro --version
 adb install -r "$1"
 adb logcat -G 16M
 code=0
@@ -23,6 +24,9 @@ for flow in e2e/flows/*.yaml; do
   adb logcat -d -b crash -v brief | head -150
   echo "--- app log"
   grep -E "ReactNativeJS|Firestore|ANR in" "$out/$name.log" | tail -40
+  echo "--- maestro log"
+  # Maestro can stop without naming a failed step. Its own log has the reason.
+  find "$out/$name" -name maestro.log -exec tail -60 {} + | cut -c1-400
   echo "--- words on the screen"
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null && adb shell cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60
   if command -v convert > /dev/null; then
