@@ -38,6 +38,18 @@ appId: com.valziyan.margo
 - scrollUntilVisible:
     element: \+ Add gas, labor and bills
 - tapOn: \+ Add gas, labor and bills
+# Bills stay out of the cost until there is a number to share them over.
+- scrollUntilVisible:
+    element: Cost per piece, before bills
+- scrollUntilVisible:
+    element: I have a rough idea
+    direction: UP
+- tapOn: I have a rough idea
+- scrollUntilVisible:
+    element: How many you sell in a day
+- tapOn: How many you sell in a day
+- inputText: "50"
+- hideKeyboard
 - scrollUntilVisible:
     element: Full cost per piece
 # Close the app fully. Everything must still be there.
