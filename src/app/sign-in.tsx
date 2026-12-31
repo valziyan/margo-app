@@ -31,7 +31,7 @@ export default function SignIn() {
         <T muted>List your ingredients, see what each product costs, and get a price to charge. Add gas, labor and bills when you’re ready.</T>
       </View>
       <Card style={{ gap: Spacing.md }}>
-        <Button title="Cost my first product" onPress={() => run(startAsGuest)} disabled={busy} />
+        <Button title="Cost a product" onPress={() => run(startAsGuest)} disabled={busy} />
         <T kind="small" muted>No account needed. You can sign in later and keep your recipes.</T>
       </Card>
       <Card style={{ gap: Spacing.md }}>

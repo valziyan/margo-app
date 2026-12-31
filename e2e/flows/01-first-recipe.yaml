@@ -6,9 +6,9 @@ appId: com.valziyan.margo
     element: Start with a blank list
 - tapOn: Start with a blank list
 - extendedWaitUntil:
-    visible: Make a recipe
+    visible: Cost a product
     timeout: 20000
-- tapOn: Make a recipe
+- tapOn: Cost a product
 - tapOn: Product name
 - inputText: Chicken adobo
 # Longer than the half second before it saves.

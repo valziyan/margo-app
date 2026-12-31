@@ -1,9 +1,10 @@
 /** What went wrong when Margo was used as different sellers would, from one product to a big kitchen. */
 import { within } from '@testing-library/react-native';
 
-import { BIZ, field, openApp, own, screen, seed, store, tap, type, wait } from '../app';
+import { answerAlerts, BIZ, field, goBack, openApp, own, screen, seed, store, tap, type, wait } from '../app';
 
 beforeEach(() => store.reset());
+afterEach(() => jest.restoreAllMocks());
 
 /** A kitchen with this many dishes. Their ids are in a different order from their names. */
 function manyDishes(n: number) {
@@ -84,4 +85,26 @@ test('an ingredient now bought by the piece asks for a new amount, not for cups'
   await tap('Done');
   await wait();
   expect(store.get(`${BIZ}/recipes/siomai`).lines[0]).toMatchObject({ ingId: 'pork', qty: 2, unit: 'pc' });
+});
+
+test('opening an ingredient does not reread a price nobody touched', async () => {
+  seed({ settings: { currency: 'IDR' } });
+  const pork = { ...store.get(`${BIZ}/ingredients/pork`), price: 1.234 };
+  store.set(`${BIZ}/ingredients/pork`, pork);
+  await openApp('/ingredient/pork');
+  await goBack();
+  expect(store.get(`${BIZ}/ingredients/pork`)).toEqual(pork);
+});
+
+test('a search can still be cleared after deleting leaves a short list', async () => {
+  seed();
+  manyDishes(4);
+  await openApp('/recipes');
+  await type('Search recipes', 'dish 003');
+  await tap(/^Dish 003/);
+  answerAlerts('Delete');
+  await tap('Delete recipe');
+  await wait();
+  await type('Search recipes', '');
+  expect(listed()).toEqual(['Dish 000', 'Dish 001', 'Dish 002']);
 });

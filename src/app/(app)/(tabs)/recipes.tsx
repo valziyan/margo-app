@@ -32,7 +32,7 @@ export default function Recipes() {
           <Button title="Make your first recipe" onPress={add} />
         </Card>
       ) : null}
-      {book.recipes.length + book.combos.length > 6 ? <Field label="Search recipes" value={q} onChangeText={setQ} placeholder="e.g. siomai" autoCorrect={false} /> : null}
+      {q || book.recipes.length + book.combos.length > 6 ? <Field label="Search recipes" value={q} onChangeText={setQ} placeholder="e.g. siomai" autoCorrect={false} /> : null}
       {q.trim() && !recipes.length && !combos.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
       {recipes.map((r) => {
         const c = calcRecipe(book, r);

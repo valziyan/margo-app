@@ -28,7 +28,8 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, fixedKind, sav
   // Most people only need a price and a pack size, so the rest waits until asked for.
   const [more, setMore] = useState(!isNew);
 
-  const paid = (v: string) => amountOf(v, book.settings.currency);
+  // A price nobody touched stays as saved: 1.234 rupiah left by a currency change is not 1,234.
+  const paid = (v: string) => (v === String(start.price) ? start.price : amountOf(v, book.settings.currency));
   const pack = d.kind === 'pack';
   const dim = UNITS[d.unit].d;
   const units = UNIT_ORDER.filter((u) => !pack || UNITS[u].d === 'c');

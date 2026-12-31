@@ -40,7 +40,7 @@ export default function Ingredients() {
           <Button title="Add your first ingredient" onPress={add} />
         </Card>
       ) : null}
-      {book.ingredients.length > 6 ? <Field label="Search" value={q} onChangeText={setQ} placeholder="e.g. milk" autoCorrect={false} /> : null}
+      {q || book.ingredients.length > 6 ? <Field label="Search" value={q} onChangeText={setQ} placeholder="e.g. milk" autoCorrect={false} /> : null}
       {q.trim() && !found.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
       {([['ing', 'Food'], ['pack', 'Packaging']] as const).map(([kind, title]) => {
         const items = found.filter((i) => i.kind === kind);

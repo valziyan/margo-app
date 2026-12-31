@@ -30,6 +30,8 @@ export default function Home() {
   // Bills matter only once the seller counts them in a recipe of their own.
   const countsBills = book.recipes.some((r) => !r.ex && isFull(r));
 
+  const costOne = <Button title="Cost a product" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: newId(), isNew: '1' } })} />;
+
   return (
     <Screen>
       <View style={{ gap: Spacing.xs }}>
@@ -48,9 +50,9 @@ export default function Home() {
         <Card style={{ gap: Spacing.md }}>
           <T kind="h2">Make your first recipe</T>
           <T muted>Add your ingredients, and Margo shows what one costs and what to charge.</T>
-          <Button title="Make a recipe" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: newId(), isNew: '1' } })} />
+          {costOne}
         </Card>
-      ) : null}
+      ) : costOne}
 
       {guest && book.recipes.some((r) => !r.ex) ? (
         <Card style={{ gap: Spacing.md }}>
@@ -68,7 +70,7 @@ export default function Home() {
               ? 'They are at zero now, so your costs look lower than they really are.'
               : 'Margo started with typical amounts. Change them to yours so every price is right.'}
           </T>
-          <Button title={noRates ? 'Add them' : 'Check them'} kind={rows.length ? 'primary' : 'secondary'} onPress={() => router.push('/costs')} />
+          <Button title={noRates ? 'Add them' : 'Check them'} kind="secondary" onPress={() => router.push('/costs')} />
           <Button kind="plain" title={noRates ? 'I don’t have these costs' : 'They look right'} onPress={() => saveSettings({ ratesChecked: true })} />
         </Card>
       ) : null}
