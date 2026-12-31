@@ -9,15 +9,14 @@ import type { Ingredient } from '@/core/types';
 import { BASE_LABEL, UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
 import { money, qty, unitMoney } from '@/lib/format';
+import { search } from '@/lib/search';
 
 export default function Ingredients() {
   const { book } = useBook();
   const [q, setQ] = useState('');
   const cur = book.settings.currency;
   const add = () => router.push({ pathname: '/ingredient/[id]', params: { id: 'new' } });
-  const found = book.ingredients
-    .filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const found = search(book.ingredients, q);
 
   const note = (i: Ingredient) => {
     const cpb = costPerBase(i);

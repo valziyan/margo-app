@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, Choices, Field, Row, T, Toggle, tooMuch } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { num } from '@/core/costing';
+import { amountOf } from '@/core/currency';
 import { LIMITS } from '@/core/limits';
 import type { Ingredient } from '@/core/types';
 import { UNIT_ORDER, UNITS } from '@/core/units';
@@ -27,20 +28,21 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, fixedKind, sav
   // Most people only need a price and a pack size, so the rest waits until asked for.
   const [more, setMore] = useState(!isNew);
 
+  const paid = (v: string) => amountOf(v, book.settings.currency);
   const pack = d.kind === 'pack';
   const dim = UNITS[d.unit].d;
   const units = UNIT_ORDER.filter((u) => !pack || UNITS[u].d === 'c');
-  const big = (v: string) => (num(v) > LIMITS.amount ? tooMuch(LIMITS.amount) : null);
+  const big = (n: number) => (n > LIMITS.amount ? tooMuch(LIMITS.amount) : null);
   const errors = {
     name: d.name.trim() ? null : 'Give it a name.',
-    price: price.trim() && num(price) >= 0 ? big(price) : 'Enter the price you pay.',
-    amount: num(amount) > 0 ? big(amount) : 'Enter how much you get.',
+    price: price.trim() && paid(price) >= 0 ? big(paid(price)) : 'Enter the price you pay.',
+    amount: num(amount) > 0 ? big(num(amount)) : 'Enter how much you get.',
     yld: pack || (num(yld) >= 1 && num(yld) <= 100) ? null : 'Enter a number from 1 to 100.',
   };
 
   const valid = !Object.values(errors).some(Boolean);
   const build = (): Ingredient => {
-    const p = num(price);
+    const p = paid(price);
     const history = [...(d.history ?? [])];
     if (isNew || start.price !== p) history.push({ price: p, date: Date.now() });
     return {
@@ -49,7 +51,7 @@ export function IngredientForm({ start, isNew, onSaved, onDelete, fixedKind, sav
     };
   };
   const changed =
-    d !== start || num(price) !== start.price || num(amount) !== start.qty || num(yld) !== start.yield || num(perCup) !== num(start.gPerCup);
+    d !== start || paid(price) !== start.price || num(amount) !== start.qty || num(yld) !== start.yield || num(perCup) !== num(start.gPerCup);
   // Closing the page without pressing Save keeps edits to an existing item. It saves once, so the
   // price history gets one entry and not one for every key typed.
   const stopSaving = useAutosave(!isNew && valid && changed ? { save: () => saveIngredient(build()) } : undefined, (x) => x.save(), true);

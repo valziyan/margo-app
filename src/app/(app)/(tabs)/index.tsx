@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
@@ -9,6 +10,10 @@ import { useAccount } from '@/data/account';
 import { useIsGuest } from '@/data/auth';
 import { newId, useBook } from '@/data/book';
 import { money, pct, price } from '@/lib/format';
+import { search } from '@/lib/search';
+
+/** How many products to list before "Show all". A price rise can flag every recipe at once. */
+const FEW = 5;
 
 export default function Home() {
   const { book, saveRecipe, saveSettings, pending } = useBook();
@@ -16,8 +21,10 @@ export default function Home() {
   const guest = useIsGuest();
   const { businesses } = useAccount();
   const cur = book.settings.currency;
-  const rows = book.recipes.map((r) => ({ r, c: calcRecipe(book, r) }));
-  const flagged = rows.filter((x) => x.c.status === 'loss' || x.c.status === 'low' || x.c.status === 'incomplete');
+  const rows = search(book.recipes, '').map((r) => ({ r, c: calcRecipe(book, r) }));
+  // Losing money comes first, so a short list never hides it.
+  const flagged = (['loss', 'incomplete', 'low'] as const).flatMap((status) => rows.filter((x) => x.c.status === status));
+  const [all, setAll] = useState(false);
   const noRates = !book.settings.lpgPrice && !book.settings.wageDay;
   const target = monthlyTarget(book);
   // Bills matter only once the seller counts them in a recipe of their own.
@@ -69,7 +76,7 @@ export default function Home() {
       {flagged.length ? (
         <Card>
           <T kind="h2">Needs attention</T>
-          {flagged.map(({ r, c }) => (
+          {(all ? flagged : flagged.slice(0, FEW)).map(({ r, c }) => (
             <View key={r.id} style={{ gap: Spacing.sm, paddingVertical: Spacing.sm }}>
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={{ minHeight: 44 }}>
                 <Row style={{ alignItems: 'flex-start' }}>
@@ -95,6 +102,7 @@ export default function Home() {
               ) : null}
             </View>
           ))}
+          {!all && flagged.length > FEW ? <Button small kind="plain" title={`Show all ${flagged.length}`} onPress={() => setAll(true)} /> : null}
         </Card>
       ) : null}
 

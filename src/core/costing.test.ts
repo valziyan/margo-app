@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
+import { calcRecipe, comboCalc, unitsFit, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
@@ -172,12 +172,13 @@ describe('small currencies and own targets', () => {
 });
 
 describe('comboCalc', () => {
-  it('matches the prototype for the merienda set', () => {
+  it('costs the merienda set as the prototype does', () => {
     const b = book();
     const k = comboCalc(b, b.combos[0]);
     expect(k.cost).toBeCloseTo(194.6437091503268, 9);
-    expect(k.sepItems).toBe(270);
-    expect(k.suggested).toBe(240);
+    // ₱270 for the two products, and the drink at the ₱18 it costs. The prototype left the drink out.
+    expect(k.sepItems).toBe(288);
+    expect(k.suggested).toBe(260);
     expect(k.suggestion).toBe('discount');
     expect(k.breakEvenPrice).toBe(195);
     expect(k.status).toBe('low');
@@ -200,6 +201,34 @@ describe('comboCalc', () => {
     const b = book();
     const k = comboCalc(b, b.combos[0]);
     expect(k.suggested).toBeLessThanOrEqual(k.sepItems);
+  });
+});
+
+describe('combo extras', () => {
+  const withWater = (cost: number) => {
+    const b = book();
+    return { b, k: comboCalc(b, { id: 'x', name: '', items: [{ recipeId: 'siomai', qty: 1 }], extras: [{ name: 'Water', cost }], price: 0 }) };
+  };
+  it('never prices a product with an extra below the extra it comes with', () => {
+    const { k } = withWater(20);
+    // 10% off the ₱150 siomai, then the water at what it cost.
+    expect(k.suggestion).toBe('discount');
+    expect(k.sepItems).toBe(170);
+    expect(k.suggested).toBe(155);
+  });
+  it('counts the extra in what the customer saves', () => {
+    const { b } = withWater(20);
+    const k = comboCalc(b, { id: 'x', name: '', items: [{ recipeId: 'siomai', qty: 1 }], extras: [{ name: 'Water', cost: 20 }], price: 160 });
+    expect(k.save).toBe(10);
+  });
+});
+
+describe('unit changes', () => {
+  it('tells a count apart from a missing cup weight', () => {
+    const b = book();
+    const pork = b.ingredients.find((i) => i.id === 'pork')!;
+    expect(unitsFit('g', { ...pork, unit: 'pc' })).toBe(false);
+    expect(unitsFit('cup', pork)).toBe(true);
   });
 });
 

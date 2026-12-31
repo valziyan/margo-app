@@ -7,14 +7,14 @@ import { StepsEditor } from '@/components/steps-editor';
 import { useUndo } from '@/components/undo';
 import { AddButton, BackBar, BigMoney, Button, Card, Chip, Field, LinkRow, NumField, Row, Screen, Stat, T, Toggle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { biz, calcRecipe, SIMPLE_MARGIN, startsFull, withFullCost } from '@/core/costing';
+import { biz, calcRecipe, SIMPLE_MARGIN, startsFull, unitsFit, withFullCost } from '@/core/costing';
 import { LIMITS } from '@/core/limits';
 import type { Recipe } from '@/core/types';
 import { UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTheme } from '@/hooks/use-theme';
-import { leftWords, marginWords, money, pct, price, qty, symbolOf } from '@/lib/format';
+import { leftWords, marginWords, money, pct, price, qty } from '@/lib/format';
 
 const blank = (id: string, full: boolean, targetMargin: number): Recipe => ({
   id, name: '', servings: 10, unitName: 'piece', lines: [], packs: [], gasMin: 0, laborMin: 0, others: [], mode: 'margin', modeVal: full ? targetMargin : SIMPLE_MARGIN, price: 0, useBiz: full,
@@ -110,7 +110,7 @@ export default function RecipeScreen() {
         {draft.lines.map((l, at) => {
           const lc = c.lines[at];
           const name = lc?.ing?.name ?? 'Missing ingredient';
-          const note = lc?.err === 'missing' ? 'It was deleted. Tap to replace it.' : lc?.err === 'convert' ? 'Tap to add the grams in one cup.' : `${qty(l.qty)} ${UNITS[l.unit].label}`;
+          const note = lc?.err === 'missing' ? 'It was deleted. Tap to replace it.' : lc?.err === 'convert' ? (lc.ing && !unitsFit(l.unit, lc.ing) ? 'You buy this another way now. Tap to enter the amount again.' : 'Tap to add the grams in one cup.') : `${qty(l.qty)} ${UNITS[l.unit].label}`;
           return <LinkRow key={`${l.ingId}-${at}`} bad={!!lc?.err} title={name} note={note} value={lc?.err ? '–' : money(lc?.cost ?? 0, cur)} onPress={() => setEditing({ list: 'lines', at })} />;
         })}
         <AddButton count={draft.lines.length} max={LIMITS.lines} kind={draft.lines.length ? 'secondary' : 'primary'} title="+ Add ingredient" onPress={() => setEditing({ list: 'lines', at: null })} />
@@ -180,7 +180,7 @@ export default function RecipeScreen() {
               value={draft.modeVal}
               onChange={(modeVal) => set({ modeVal })}
             />
-            <NumField label={`Your price per ${unit}`} prefix={symbolOf(cur)} value={draft.price} onChange={(p) => set({ price: p })} />
+            <NumField label={`Your price per ${unit}`} currency={cur} value={draft.price} onChange={(p) => set({ price: p })} />
             {c.price > 0 && !c.errors ? (
               <View>
                 <Stat label={full ? `Profit per ${unit}` : `Left from each ${unit}`} value={money(c.profit, cur)} tone={c.profit < 0 ? 'bad' : 'ok'} />
@@ -214,7 +214,7 @@ export default function RecipeScreen() {
                   <View key={at} style={{ gap: Spacing.xs }}>
                     <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
                       <View style={{ flex: 3 }}><Field label="Other cost" maxLength={60} value={o.name} onChangeText={(name) => patch({ name })} placeholder="e.g. Fare to the market" /></View>
-                      <View style={{ flex: 2 }}><NumField label="Per batch" prefix={symbolOf(cur)} value={o.amount} onChange={(amount) => patch({ amount })} /></View>
+                      <View style={{ flex: 2 }}><NumField label="Per batch" currency={cur} value={o.amount} onChange={(amount) => patch({ amount })} /></View>
                     </Row>
                     <Button small kind="plain" title="Remove" accessibilityLabel={`Remove ${o.name || 'other cost'}`} style={{ alignSelf: 'flex-end' }} onPress={() => removeAt('others', at, o.name || 'Other cost')} />
                   </View>

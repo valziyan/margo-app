@@ -37,7 +37,8 @@ export function pct(n: number): string {
 }
 
 export function qty(n: number): string {
-  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  // 0.125 of a box must not read as 0.13, or 0.004 kg as nothing.
+  return n.toLocaleString('en-US', Math.abs(n) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
 }
 
 /** "₱48 of every ₱100 you sell is profit." */

@@ -22,7 +22,7 @@ export default function NewBusiness() {
     <Screen>
       <T kind="h2">Add a business</T>
       <T kind="small" muted>Each business has its own costs, ingredients and recipes. We’ll ask the setup questions for the new one.</T>
-      <Field label="Business name" placeholder="e.g. Weekend bakery, Personal" value={name} onChangeText={setName} autoFocus />
+      <Field label="Business name" maxLength={60} placeholder="e.g. Weekend bakery, Personal" value={name} onChangeText={setName} autoFocus />
       <Toggle label={`Copy my ingredient list from ${current}`} value={copy} onValueChange={setCopy} />
       <T kind="small" muted>Ingredients keep the same prices. Recipes and costs are not copied.</T>
       <Button title="Continue" onPress={create} />

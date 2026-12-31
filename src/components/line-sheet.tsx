@@ -6,7 +6,7 @@ import { blankIngredient, IngredientForm } from '@/components/ingredient-form';
 import { Sheet } from '@/components/sheet';
 import { Button, Card, Choices, Field, LinkRow, NumField, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { costPerBase, num, toBase } from '@/core/costing';
+import { costPerBase, num, toBase, unitsFit } from '@/core/costing';
 import type { Ingredient, UnitId } from '@/core/types';
 import { BASE_LABEL, UNIT_ORDER, UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
@@ -43,8 +43,10 @@ export function LineSheet({ kind, soldBy, line, onSave, onRemove, onClose }: Pro
   const none = !book.ingredients.some((i) => i.kind === kind);
   const [creating, setCreating] = useState(none && !line);
   const [q, setQ] = useState('');
-  const [amount, setAmount] = useState(line?.qty ?? (pack ? 1 : 0));
-  const [unit, setUnit] = useState<UnitId>(line?.unit ?? 'g');
+  // Bought by weight before and by the piece now, or the other way around: the old amount means nothing.
+  const outdated = !!line && !!known && !unitsFit(line.unit, known);
+  const [amount, setAmount] = useState(outdated ? 0 : line?.qty ?? (pack ? 1 : 0));
+  const [unit, setUnit] = useState<UnitId>(outdated ? cookingUnit(known) : line?.unit ?? 'g');
   const [tried, setTried] = useState(false);
 
   const choose = (i: Ingredient) => {
@@ -52,6 +54,7 @@ export function LineSheet({ kind, soldBy, line, onSave, onRemove, onClose }: Pro
     setCreating(false);
     // Replacing a deleted item keeps the amount when the unit still fits.
     if (!line || (toBase(1, unit, i) == null)) setUnit(cookingUnit(i));
+    if (line && !unitsFit(unit, i)) setAmount(0);
   };
 
   if (creating) {

@@ -6,7 +6,7 @@ import { Spacing } from '@/constants/theme';
 import type { BusinessCost, Settings } from '@/core/types';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
-import { price, symbolOf } from '@/lib/format';
+import { price } from '@/lib/format';
 
 const PER: Record<BusinessCost['type'], string> = { month: 'per month', batch: 'per batch', piece: 'per piece', pct: 'of the price' };
 
@@ -29,14 +29,14 @@ export default function Costs() {
 
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">Cooking gas</T>
-        <NumField label="Price of one tank" prefix={symbolOf(cur)} value={v.lpgPrice} onChange={(lpgPrice) => set({ lpgPrice })} />
+        <NumField label="Price of one tank" currency={cur} value={v.lpgPrice} onChange={(lpgPrice) => set({ lpgPrice })} />
         <NumField label="Hours of cooking from one tank" required value={v.lpgHours} onChange={(lpgHours) => set({ lpgHours })} />
         <T kind="small" muted>Cook with electricity? Enter what you pay for power, and the hours of cooking it covers.</T>
       </Card>
 
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">Wages</T>
-        <NumField label="Pay for one day" hint="Count your own time too." prefix={symbolOf(cur)} value={v.wageDay} onChange={(wageDay) => set({ wageDay })} />
+        <NumField label="Pay for one day" hint="Count your own time too." currency={cur} value={v.wageDay} onChange={(wageDay) => set({ wageDay })} />
         <NumField label="Hours in that day" required max={24} value={v.wageHours} onChange={(wageHours) => set({ wageHours })} />
       </Card>
 

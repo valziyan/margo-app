@@ -10,7 +10,8 @@ import type { Combo } from '@/core/types';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTheme } from '@/hooks/use-theme';
-import { money, pct, price, symbolOf } from '@/lib/format';
+import { money, pct, price } from '@/lib/format';
+import { search } from '@/lib/search';
 
 /** A new combo is kept only once it holds something worth keeping. */
 const worthSaving = (k: Combo) => !!(k.name.trim() || k.items.length || k.extras.length);
@@ -20,6 +21,7 @@ export default function ComboScreen() {
   const t = useTheme();
   const { id, isNew } = useLocalSearchParams<{ id: string; isNew?: string }>();
   const { book, saveCombo, remove } = useBook();
+  const [q, setQ] = useState('');
   const saved = book.combos.find((k) => k.id === id);
   const [edited, setDraft] = useState<Combo | undefined>(() => (isNew && !saved ? { id, name: '', items: [], extras: [], price: 0 } : undefined));
   const draft = edited ?? saved;
@@ -45,6 +47,9 @@ export default function ComboScreen() {
           : [...draft.items, { recipeId, qty }],
     });
   };
+  // Picked products stay in sight, so a search never hides what is already in the combo.
+  const found = search(book.recipes, q);
+  const listed = search(book.recipes, '').filter((r) => count(r.id) > 0 || found.includes(r));
   const missing = draft.items.filter((i) => !book.recipes.some((r) => r.id === i.recipeId));
 
   const why = k.suggestion === 'target'
@@ -71,7 +76,9 @@ export default function ComboScreen() {
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">What’s in it</T>
         {!book.recipes.length ? <T muted>Make a recipe first, then add it here.</T> : null}
-        {book.recipes.map((r) => {
+        {book.recipes.length > 6 ? <Field label="Search products" value={q} onChangeText={setQ} placeholder="e.g. siomai" autoCorrect={false} /> : null}
+        {q.trim() && !found.length ? <T muted>Nothing matches “{q.trim()}”.</T> : null}
+        {listed.map((r) => {
           const n = count(r.id);
           const name = r.name || 'Untitled recipe';
           return (
@@ -101,7 +108,7 @@ export default function ComboScreen() {
             <View key={at}>
               <Row style={{ gap: Spacing.md, alignItems: 'flex-start' }}>
                 <View style={{ flex: 3 }}><Field label="Extra" maxLength={60} value={e.name} onChangeText={(name) => patch({ name })} placeholder="e.g. Bottled water" /></View>
-                <View style={{ flex: 2 }}><NumField label="Your cost" prefix={symbolOf(cur)} value={e.cost} onChange={(cost) => patch({ cost })} /></View>
+                <View style={{ flex: 2 }}><NumField label="Your cost" currency={cur} value={e.cost} onChange={(cost) => patch({ cost })} /></View>
               </Row>
               <Button small kind="plain" title="Remove" accessibilityLabel={`Remove ${e.name || 'extra'}`} style={{ alignSelf: 'flex-end' }} onPress={() => set({ extras: draft.extras.filter((_, i) => i !== at) })} />
             </View>
@@ -119,6 +126,7 @@ export default function ComboScreen() {
             <View>
               <Stat label="Your cost" value={money(k.cost, cur)} />
               <Stat label="Bought one by one" value={price(k.sepItems, cur)} />
+              {k.extras.some((e) => e.cost > 0) ? <T kind="small" muted>Extras count at what they cost you.</T> : null}
             </View>
             <View>
               <T kind="label" muted>Suggested price</T>
@@ -128,7 +136,7 @@ export default function ComboScreen() {
             {k.price !== k.suggested ? <Button title={`Use ${price(k.suggested, cur)}`} onPress={() => set({ price: k.suggested })} /> : null}
           </>
         )}
-        <NumField label="Your price" prefix={symbolOf(cur)} value={draft.price} onChange={(p) => set({ price: p })} />
+        <NumField label="Your price" currency={cur} value={draft.price} onChange={(p) => set({ price: p })} />
         {k.price > 0 && draft.items.length && k.status !== 'incomplete' ? (
           <View>
             <Stat label={k.simple ? 'Left from each combo' : 'Profit'} value={money(k.profit, cur)} tone={k.profit < 0 ? 'bad' : 'ok'} />

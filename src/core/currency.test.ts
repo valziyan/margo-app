@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { money, price } from '../lib/format';
 import { calcRecipe } from './costing';
-import { CURRENCIES, convertBook, currencyOf, exampleAmount, multiplier, quotePair, rateLooksWrong, searchCurrencies, startingRates } from './currency';
+import { amountOf, CURRENCIES, convertBook, currencyOf, exampleAmount, multiplier, quotePair, rateLooksWrong, searchCurrencies, startingRates } from './currency';
 import { DEFAULT_SETTINGS, exampleBook } from './seed';
 
 describe('currency list', () => {
@@ -88,5 +88,20 @@ describe('changing currency', () => {
     expect(d.combos[0]).toMatchObject({ price: 5, extras: [{ cost: 0.36 }] });
     // The same recipe earns about the same margin in either currency.
     expect(calcRecipe(d, d.recipes[0]).margin).toBeCloseTo(calcRecipe(b, b.recipes[0]).margin, 0);
+  });
+});
+
+describe('typed amounts', () => {
+  it('reads dots as thousands in money that has no cents', () => {
+    expect(amountOf('15.000', 'IDR')).toBe(15000);
+    expect(amountOf('1.250.000', 'VND')).toBe(1250000);
+    expect(amountOf('15,000', 'IDR')).toBe(15000);
+    expect(amountOf('15000', 'IDR')).toBe(15000);
+    expect(amountOf('12.5', 'IDR')).toBe(12.5);
+    expect(amountOf('0.500', 'IDR')).toBe(0.5);
+  });
+  it('keeps the decimal point where money has cents', () => {
+    expect(amountOf('1.500', 'KWD')).toBe(1.5);
+    expect(amountOf('15.000', 'PHP')).toBe(15);
   });
 });

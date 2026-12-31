@@ -10,6 +10,7 @@ import { Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { LIMITS } from '@/core/limits';
 import type { Status } from '@/core/types';
 import { num, statusLabel } from '@/core/costing';
+import { amountOf } from '@/core/currency';
 import { useTheme } from '@/hooks/use-theme';
 import { amountText, symbolOf } from '@/lib/format';
 
@@ -137,24 +138,28 @@ export const tooMuch = (max: number) => `The most you can enter is ${max.toLocal
  * With `required`, an empty field keeps the last good number instead of turning into zero.
  */
 export function NumField({
-  value, onChange, max = LIMITS.amount, min = 0, required, showZero, error, maxNote, ...rest
+  value, onChange, max = LIMITS.amount, min = 0, required, showZero, error, maxNote, currency, ...rest
 }: Omit<FieldProps, 'value' | 'onChange' | 'onChangeText'> & {
   value: number; onChange: (n: number) => void; max?: number; min?: number; required?: boolean; showZero?: boolean; maxNote?: string;
+  /** For money: shows the symbol and reads the amount the way that currency is written. */
+  currency?: string;
 }) {
   const [text, setText] = useState<string | null>(null);
-  const typed = num(text);
+  const read = (v: string | null) => (currency ? amountOf(v, currency) : num(v));
+  const typed = read(text);
   const over = text != null && typed > max;
   const missing = text != null && required && typed <= 0;
   const shown = text ?? (value || showZero ? String(value) : '');
   return (
     <Field
       keyboardType="decimal-pad"
+      prefix={currency ? symbolOf(currency) : undefined}
       {...rest}
       value={shown}
       error={error ?? (over ? (maxNote ?? tooMuch(max)) : missing ? `Enter a number. Using ${value} for now.` : null)}
       onChangeText={(v) => {
         setText(v);
-        const n = num(v);
+        const n = read(v);
         if (required && n <= 0) return;
         onChange(Math.max(n > 0 ? min : 0, Math.min(max, n)));
       }}

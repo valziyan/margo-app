@@ -3,6 +3,7 @@
  * A business keeps one currency (settings.currency, an ISO code); each business can use a different one.
  */
 import { LIMITS } from './limits';
+import { num } from './costing';
 import type { Book, BusinessCost, Settings } from './types';
 
 export interface Currency {
@@ -78,6 +79,15 @@ export function searchCurrencies(query: string): Currency[] {
   const q = query.trim().toLowerCase();
   if (!q) return CURRENCIES;
   return CURRENCIES.filter((c) => `${c.code} ${c.symbol} ${c.name}`.toLowerCase().includes(q));
+}
+
+/**
+ * Reads an amount of money as typed. Rupiah and dong have no cents, and people there write 15.000 for
+ * fifteen thousand, so a dot before three digits is not a decimal point.
+ */
+export function amountOf(text: unknown, code: string): number {
+  const s = String(text ?? '').trim();
+  return num(currencyOf(code).dp === 0 && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s);
 }
 
 /** Rounds to a currency's smallest amount. */

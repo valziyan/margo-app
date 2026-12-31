@@ -42,6 +42,11 @@ export function toBase(qty: number, unit: UnitId, i: Ingredient): number | null 
   return null;
 }
 
+/** False when one is counted and the other is weighed or poured, so no cup weight can link them. */
+export function unitsFit(unit: UnitId, i: Pick<Ingredient, 'unit'>): boolean {
+  return (UNITS[unit].d === 'c') === (UNITS[i.unit].d === 'c');
+}
+
 export type LineError = 'missing' | 'convert' | 'price';
 
 export interface LineCost {
@@ -269,7 +274,7 @@ export interface ComboResult {
   items: { recipe: Recipe; result: RecipeResult; qty: number; cost: number; sep: number }[];
   extras: { name: string; cost: number }[];
   cost: number;
-  /** What the products cost the customer when bought separately. */
+  /** What everything costs the customer when bought separately. Extras have no price of their own, so they count at cost. */
   sepItems: number;
   suggested: number;
   /** Why the suggested price was picked. */
@@ -301,7 +306,8 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const extras = (cb.extras ?? []).map((e) => ({ name: e.name, cost: num(e.cost) }));
   const extrasCost = extras.reduce((a, x) => a + x.cost, 0);
   const cost = items.reduce((a, x) => a + x.cost, 0) + extrasCost;
-  const sepItems = items.reduce((a, x) => a + x.sep, 0);
+  const products = items.reduce((a, x) => a + x.sep, 0);
+  const sepItems = products + extrasCost;
   const simple = items.some((x) => !x.result.useBiz);
   const target = Math.min(95, simple ? Math.max(SIMPLE_MARGIN, num(s.targetMargin)) : num(s.targetMargin));
   const m = target / 100;
@@ -310,9 +316,9 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
   const beRound = cost > 0 ? roundUp(cost / Math.max(0.05, 1 - fee), step) : 0;
   let suggested = targetPrice;
   let suggestion: ComboResult['suggestion'] = 'target';
-  if (sepItems > 0 && targetPrice >= sepItems) {
+  if (products > 0 && targetPrice >= sepItems) {
     // The target margin would make the combo no cheaper than buying separately.
-    const deal = tidy(Math.floor((sepItems * 0.9) / step + 1e-9) * step);
+    const deal = tidy(Math.floor((products * 0.9 + extrasCost) / step + 1e-9) * step);
     if (deal >= beRound) {
       suggested = deal;
       suggestion = 'discount';
@@ -329,7 +335,7 @@ export function comboCalc(book: Book, cb: Combo): ComboResult {
     items.reduce((a, x) => a + ((x.result.price || x.result.suggested) * (1 - fee) - x.result.perPc) * x.qty, 0) -
     extrasCost;
   const share = items.map((x) => {
-    const part = sepItems > 0 ? price * (x.sep / sepItems) : 0;
+    const part = products > 0 ? price * (x.sep / products) : 0;
     return { name: x.recipe.name, qty: x.qty, cost: x.cost, part, profit: part - part * fee - x.cost };
   });
   const incomplete = items.length < (cb.items ?? []).length || items.some((x) => x.result.empty || x.result.errors > 0);

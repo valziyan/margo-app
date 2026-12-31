@@ -6,7 +6,6 @@ import { Button, Choices, Field, NumField, Screen, T } from '@/components/ui';
 import type { BusinessCost, CostType } from '@/core/types';
 import { newId, useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
-import { symbolOf } from '@/lib/format';
 
 const TYPES: { key: CostType; label: string; note: string }[] = [
   { key: 'month', label: 'Every month', note: 'Shared across all the pieces you sell in a month. Good for rent and internet.' },
@@ -46,7 +45,7 @@ export default function CostForm() {
       <T kind="label">You pay it</T>
       <Choices label="You pay it" options={TYPES} value={d.type} onChange={(type) => setD({ ...d, type })} />
       <T kind="small" muted>{TYPES.find((x) => x.key === d.type)!.note}</T>
-      <NumField label="Amount" prefix={pct ? undefined : symbolOf(book.settings.currency)} suffix={pct ? '%' : undefined} max={pct ? 90 : undefined} value={d.amount} onChange={(amount) => setD({ ...d, amount })} />
+      <NumField label="Amount" currency={pct ? undefined : book.settings.currency} suffix={pct ? '%' : undefined} max={pct ? 90 : undefined} value={d.amount} onChange={(amount) => setD({ ...d, amount })} />
       <Button title={existing ? 'Done' : 'Add'} onPress={done} />
       {existing ? (
         <Button
