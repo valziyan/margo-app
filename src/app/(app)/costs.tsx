@@ -5,12 +5,14 @@ import { BackBar, Button, Card, LinkRow, NumField, Screen, Switchable, T } from 
 import { Spacing } from '@/constants/theme';
 import type { BusinessCost, Settings } from '@/core/types';
 import { useBook } from '@/data/book';
+import { SalesQuestion } from '@/components/sales-question';
+import { knowsSales, perDay } from '@/core/costing';
 import { useAutosave } from '@/hooks/use-autosave';
 import { price } from '@/lib/format';
 
 const PER: Record<BusinessCost['type'], string> = { month: 'per month', batch: 'per batch', piece: 'per piece', pct: 'of the price' };
 
-type Rates = Pick<Settings, 'lpgPrice' | 'lpgHours' | 'wageDay' | 'wageHours' | 'monthlyUnits' | 'openDays'>;
+type Rates = Pick<Settings, 'lpgPrice' | 'lpgHours' | 'wageDay' | 'wageHours' | 'monthlyUnits' | 'openDays' | 'salesKnown'>;
 
 /** What it costs to run the business: gas, wages, and bills shared across every product. */
 export default function Costs() {
@@ -56,12 +58,12 @@ export default function Costs() {
 
       <Card style={{ gap: Spacing.md }}>
         <T kind="h2">How much you sell</T>
-        <NumField label="Pieces you sell in a month" hint="Monthly bills are shared across these." required value={v.monthlyUnits} onChange={(monthlyUnits) => set({ monthlyUnits })} />
-        <NumField label="Days you sell in a month" required max={31} value={v.openDays} onChange={(openDays) => set({ openDays })} />
+        <SalesQuestion value={v} known={knowsSales(s)} onChange={set} />
+        <NumField label="Days you sell in a month" required max={31} value={v.openDays} onChange={(openDays) => set({ openDays, ...(knowsSales({ ...s, ...draft }) ? { monthlyUnits: perDay(v) * openDays } : {}) })} />
       </Card>
 
       {!s.ratesChecked ? (
-        <Button title="These are right" onPress={() => { saveSettings({ ratesChecked: true }); router.back(); }} />
+        <Button title="These are right" onPress={() => { saveSettings({ ratesChecked: true, salesKnown: knowsSales({ ...s, ...draft }) }); router.back(); }} />
       ) : null}
     </Screen>
   );

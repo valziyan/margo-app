@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { calcRecipe, comboCalc, unitsFit, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
+import { knowsSales, calcRecipe, comboCalc, unitsFit, costPerBase, monthlyTarget, num, orderCalc, promoCalc, roundUp, SIMPLE_MARGIN, startsFull, stepTimes, toBase, usedIn, withFullCost } from './costing';
 import { exampleBook } from './seed';
 import type { Book, Recipe } from './types';
 
 // Expected numbers come from the web prototype's calc() on the same example data.
-const book = () => exampleBook(0);
+const book = () => {
+  const b = exampleBook(0);
+  b.settings.salesKnown = true;
+  return b;
+};
 const rec = (b: Book, id: string) => b.recipes.find((r) => r.id === id) as Recipe;
 
 describe('units and yield', () => {
@@ -229,6 +233,41 @@ describe('unit changes', () => {
     const pork = b.ingredients.find((i) => i.id === 'pork')!;
     expect(unitsFit('g', { ...pork, unit: 'pc' })).toBe(false);
     expect(unitsFit('cup', pork)).toBe(true);
+  });
+});
+
+describe('sales the seller does not know yet', () => {
+  const unknown = () => {
+    const b = book();
+    b.settings.salesKnown = false;
+    return b;
+  };
+  it('leaves monthly bills out of the cost, and says so', () => {
+    const known = calcRecipe(book(), rec(book(), 'siomai'));
+    const c = calcRecipe(unknown(), rec(book(), 'siomai'));
+    expect(known.perPc - c.perPc).toBeCloseTo(2300 / 600, 9);
+    expect([known.billsOut, c.billsOut]).toEqual([false, true]);
+    expect(comboCalc(unknown(), book().combos[0]).billsOut).toBe(true);
+  });
+  it('has nothing to leave out when there are no monthly bills', () => {
+    const b = unknown();
+    b.settings.costs = [];
+    expect(calcRecipe(b, rec(b, 'siomai')).billsOut).toBe(false);
+  });
+  it('gives the same daily target either way', () => {
+    expect(monthlyTarget(unknown()).piecesPerDay).toBe(monthlyTarget(book()).piecesPerDay);
+  });
+  it('still gives a target when the share of bills makes every product a loss', () => {
+    const b = book();
+    b.settings.monthlyUnits = 10;
+    expect(monthlyTarget(b).piecesPerDay).toBe(monthlyTarget(book()).piecesPerDay);
+  });
+  it('keeps the numbers of people who set them before this question existed', () => {
+    const s = { ...book().settings, salesKnown: undefined };
+    expect(knowsSales(s)).toBe(false);
+    expect(knowsSales({ ...s, ratesChecked: true })).toBe(true);
+    expect(knowsSales({ ...s, monthlyUnits: 900 })).toBe(true);
+    expect(knowsSales({ ...s, ratesChecked: true, salesKnown: false })).toBe(false);
   });
 });
 

@@ -49,6 +49,14 @@ export function marginWords(margin: number, currency: string): string {
   return `${s}${Math.round(margin)} of every ${s}100 you sell is profit.`;
 }
 
+/** Like marginWords, for a full cost that leaves out monthly bills. */
+export function beforeBillsWords(share: number, currency: string): string {
+  const s = symbolOf(currency);
+  if (!Number.isFinite(share)) return '';
+  if (share < 0) return 'You lose money on each one.';
+  return `${s}${Math.round(share)} of every ${s}100 is left for bills and profit.`;
+}
+
 /** Like marginWords, for a cost that counts only ingredients and packaging. */
 export function leftWords(share: number, currency: string): string {
   const s = symbolOf(currency);

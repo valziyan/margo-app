@@ -73,8 +73,8 @@ test('gas, wages and sales amounts all save', async () => {
   await openApp('/costs');
   await type('Hours of cooking from one tank', '40');
   await type('Hours in that day', '99');
-  await type('Pieces you sell in a month', '1500');
   await type('Days you sell in a month', '20');
+  await type('How many you sell in a day', '75');
   await wait();
   expect(settings()).toMatchObject({ lpgHours: 40, wageHours: 24, monthlyUnits: 1500, openDays: 20 });
 });

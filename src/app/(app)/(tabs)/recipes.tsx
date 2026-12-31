@@ -42,14 +42,14 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{r.name || 'Untitled recipe'}</T>
-                <Chip status={c.status} simple={!c.useBiz} />
+                <Chip status={c.status} simple={!c.useBiz || c.billsOut} />
               </Row>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.xl, rowGap: Spacing.sm }}>
                 <Fig label={`Cost per ${r.unitName || 'piece'}`} value={known ? money(c.perPc, cur) : '–'} />
                 <Fig label="Price" value={c.price ? price(c.price, cur) : '–'} />
-                <Fig label={c.useBiz ? 'Margin' : 'You keep'} value={c.price && known ? pct(c.margin) : '–'} />
+                <Fig label={c.useBiz && !c.billsOut ? 'Margin' : 'You keep'} value={c.price && known ? pct(c.margin) : '–'} />
               </Row>
-              {c.useBiz ? null : <T kind="small" muted>Ingredients and packaging only</T>}
+              {!c.useBiz ? <T kind="small" muted>Ingredients and packaging only</T> : c.billsOut ? <T kind="small" muted>Monthly bills not included</T> : null}
             </Card>
           </Pressable>
         );
@@ -70,7 +70,7 @@ export default function Recipes() {
             <Card>
               <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <T kind="h2" style={{ flex: 1 }}>{cb.name || 'Untitled combo'}</T>
-                <Chip status={k.status} simple={k.simple} />
+                <Chip status={k.status} simple={k.simple || k.billsOut} />
               </Row>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.xl, rowGap: Spacing.sm }}>
                 <Fig label="Cost" value={known ? money(k.cost, cur) : '–'} />

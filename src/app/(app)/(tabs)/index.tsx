@@ -5,11 +5,11 @@ import { Pressable, View } from 'react-native';
 import { useUndo } from '@/components/undo';
 import { Button, Card, Chip, Row, Screen, Stat, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { calcRecipe, isFull, monthlyTarget } from '@/core/costing';
+import { calcRecipe, isFull, knowsSales, monthlyTarget, perDay } from '@/core/costing';
 import { useAccount } from '@/data/account';
 import { useIsGuest } from '@/data/auth';
 import { newId, useBook } from '@/data/book';
-import { money, pct, price } from '@/lib/format';
+import { money, pct, price, qty } from '@/lib/format';
 import { search } from '@/lib/search';
 
 /** How many products to list before "Show all". A price rise can flag every recipe at once. */
@@ -71,7 +71,7 @@ export default function Home() {
               : 'Margo started with typical amounts. Change them to yours so every price is right.'}
           </T>
           <Button title={noRates ? 'Add them' : 'Check them'} kind="secondary" onPress={() => router.push('/costs')} />
-          <Button kind="plain" title={noRates ? 'I don’t have these costs' : 'They look right'} onPress={() => saveSettings({ ratesChecked: true })} />
+          <Button kind="plain" title={noRates ? 'I don’t have these costs' : 'They look right'} onPress={() => saveSettings({ ratesChecked: true, salesKnown: knowsSales(book.settings) })} />
         </Card>
       ) : null}
 
@@ -83,12 +83,12 @@ export default function Home() {
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })} style={{ minHeight: 44 }}>
                 <Row style={{ alignItems: 'flex-start' }}>
                   <T kind="label" style={{ flex: 1 }}>{r.name || 'Untitled recipe'}</T>
-                  <Chip status={c.status} simple={!c.useBiz} />
+                  <Chip status={c.status} simple={!c.useBiz || c.billsOut} />
                 </Row>
                 <T kind="small" muted>
                   {c.status === 'incomplete'
                     ? 'Something in this recipe is missing or can’t be counted. Tap to fix it.'
-                    : `${c.useBiz ? 'Margin' : 'You keep'} ${pct(c.margin)} at ${price(c.price, cur)}. Suggested ${price(c.suggested, cur)}.`}
+                    : `${c.useBiz && !c.billsOut ? 'Margin' : 'You keep'} ${pct(c.margin)} at ${price(c.price, cur)}. Suggested ${price(c.suggested, cur)}.`}
                 </T>
               </Pressable>
               {c.status !== 'incomplete' ? (
@@ -118,6 +118,9 @@ export default function Home() {
               <T kind="big">{target.piecesPerDay} {target.piecesPerDay === 1 ? 'piece' : 'pieces'}</T>
               <T kind="small" muted>
                 covers {money(target.billsPerDay, cur)} in bills, based on {target.openDays} selling days. Anything after that is profit.
+              </T>
+              <T kind="small" muted>
+                {knowsSales(book.settings) ? `You said you sell about ${qty(perDay(book.settings))} a day. ` : ''}This is a rough guide. It assumes your products sell about equally.
               </T>
             </>
           ) : (

@@ -7,14 +7,15 @@ import { StepsEditor } from '@/components/steps-editor';
 import { useUndo } from '@/components/undo';
 import { AddButton, BackBar, BigMoney, Button, Card, Chip, Field, LinkRow, NumField, Row, Screen, Stat, T, Toggle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { biz, calcRecipe, SIMPLE_MARGIN, startsFull, unitsFit, withFullCost } from '@/core/costing';
+import { SalesQuestion, type Sales } from '@/components/sales-question';
+import { biz, calcRecipe, knowsSales, SIMPLE_MARGIN, startsFull, unitsFit, withFullCost } from '@/core/costing';
 import { LIMITS } from '@/core/limits';
 import type { Recipe } from '@/core/types';
 import { UNITS } from '@/core/units';
 import { useBook } from '@/data/book';
 import { useAutosave } from '@/hooks/use-autosave';
 import { useTheme } from '@/hooks/use-theme';
-import { leftWords, marginWords, money, pct, price, qty } from '@/lib/format';
+import { beforeBillsWords, leftWords, marginWords, money, pct, price, qty } from '@/lib/format';
 
 const blank = (id: string, full: boolean, targetMargin: number): Recipe => ({
   id, name: '', servings: 10, unitName: 'piece', lines: [], packs: [], gasMin: 0, laborMin: 0, others: [], mode: 'margin', modeVal: full ? targetMargin : SIMPLE_MARGIN, price: 0, useBiz: full,
@@ -27,7 +28,11 @@ export default function RecipeScreen() {
   const t = useTheme();
   const undo = useUndo();
   const { id, isNew } = useLocalSearchParams<{ id: string; isNew?: string }>();
-  const { book, saveRecipe, remove } = useBook();
+  const { book, saveRecipe, saveSettings, remove } = useBook();
+  // Asked once. It stays on this page after the first digit is saved, so the number can be finished.
+  const [ask] = useState(() => book.settings.salesKnown == null && !knowsSales(book.settings));
+  const [sales, setSales] = useState<Partial<Sales>>();
+  useAutosave(sales, saveSettings);
   const saved = book.recipes.find((r) => r.id === id);
   const [edited, setDraft] = useState<Recipe | undefined>(() => (isNew && !saved ? blank(id, startsFull(book), book.settings.targetMargin) : undefined));
   const [editing, setEditing] = useState<{ list: 'lines' | 'packs'; at: number | null } | null>(null);
@@ -52,7 +57,9 @@ export default function RecipeScreen() {
   const full = c.useBiz;
   // A new page stays short, but costs that were typed must always be reachable, even with no ingredients.
   const hasExtras = !c.empty || full || !!draft.others.length || draft.gasMin > 0 || draft.laborMin > 0;
-  const words = full ? marginWords : leftWords;
+  const words = c.billsOut ? beforeBillsWords : full ? marginWords : leftWords;
+  const whole = full && !c.billsOut;
+  const costLabel = c.billsOut ? `Cost per ${unit}, before bills` : `Full cost per ${unit}`;
   const bills = biz(book.settings).month;
   const noRates = !book.settings.lpgPrice && !book.settings.wageDay;
   const set = (patch: Partial<Recipe>) => setDraft((d) => ({ ...(d ?? draft), ...patch }));
@@ -93,7 +100,7 @@ export default function RecipeScreen() {
   return (
     <Screen>
       <BackBar to="Recipes" onPress={() => router.back()}>
-        <Chip status={c.status} simple={!full} />
+        <Chip status={c.status} simple={!whole} />
       </BackBar>
 
       <Card style={{ gap: Spacing.md }}>
@@ -143,7 +150,7 @@ export default function RecipeScreen() {
       ) : (
         <>
           <Card>
-            <T kind="label" muted>{full ? `Full cost per ${unit}` : `Ingredients and packaging per ${unit}`}</T>
+            <T kind="label" muted>{full ? costLabel : `Ingredients and packaging per ${unit}`}</T>
             <BigMoney value={c.perPc} currency={cur} />
             {c.parts.filter((p) => p.amount > 0).map((p) => (
               <Stat key={p.key} label={p.label} value={money(p.amount, cur)} />
@@ -171,7 +178,7 @@ export default function RecipeScreen() {
               </>
             )}
             <NumField
-              label={full ? 'Profit margin you want' : 'Share of the price to keep'}
+              label={whole ? 'Profit margin you want' : 'Share of the price to keep'}
               hint={words(draft.modeVal, cur)}
               suffix="%"
               required
@@ -183,8 +190,8 @@ export default function RecipeScreen() {
             <NumField label={`Your price per ${unit}`} currency={cur} value={draft.price} onChange={(p) => set({ price: p })} />
             {c.price > 0 && !c.errors ? (
               <View>
-                <Stat label={full ? `Profit per ${unit}` : `Left from each ${unit}`} value={money(c.profit, cur)} tone={c.profit < 0 ? 'bad' : 'ok'} />
-                <Stat label={full ? 'Margin' : 'You keep'} value={pct(c.margin)} />
+                <Stat label={whole ? `Profit per ${unit}` : `Left from each ${unit}`} value={money(c.profit, cur)} tone={c.profit < 0 ? 'bad' : 'ok'} />
+                <Stat label={whole ? 'Margin' : 'You keep'} value={pct(c.margin)} />
                 {c.breakEven != null ? <Stat label="Sell this many to cover the batch" value={qty(c.breakEven)} /> : null}
                 <T kind="small" muted>{words(c.margin, cur)}</T>
               </View>
@@ -222,7 +229,14 @@ export default function RecipeScreen() {
               })}
               <Button kind="secondary" title="+ Add other cost" onPress={() => set({ others: [...draft.others, { name: '', amount: 0 }] })} />
               <View>
-                {bills > 0 ? <T kind="small" muted>Monthly bills of {price(bills, cur)} are shared across the {qty(book.settings.monthlyUnits)} pieces you sell in a month.</T> : null}
+                {bills > 0 && ask ? <SalesQuestion value={{ ...book.settings, ...sales }} onChange={(p) => setSales((x) => ({ ...x, ...p }))} /> : null}
+                {bills > 0 && !(ask && book.settings.salesKnown === false) ? (
+                  <T kind="small" muted style={{ marginTop: ask ? Spacing.sm : 0 }}>
+                    {c.billsOut
+                      ? `Monthly bills of ${price(bills, cur)} are not in this cost. Home shows how many to sell each day to cover them.`
+                      : `Monthly bills of ${price(bills, cur)} are shared across the ${qty(book.settings.monthlyUnits)} pieces you sell in a month.`}
+                  </T>
+                ) : null}
                 {book.settings.ratesChecked ? null : (
                   <T style={{ marginTop: Spacing.xs }}>
                     {noRates
@@ -234,7 +248,7 @@ export default function RecipeScreen() {
               </View>
               {c.empty || c.errors ? null : (
                 <View>
-                  <Stat strong label={`Full cost per ${unit}`} value={money(c.perPc, cur)} />
+                  <Stat strong label={costLabel} value={money(c.perPc, cur)} />
                   <Stat label="Suggested price" value={price(c.suggested, cur)} />
                 </View>
               )}

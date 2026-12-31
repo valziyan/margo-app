@@ -35,6 +35,8 @@ export interface Settings {
   /** Pieces sold per month, used to spread monthly costs. */
   monthlyUnits: number;
   openDays: number;
+  /** False when the seller has no idea of their sales yet, so bills stay out of each cost. Missing until asked. */
+  salesKnown?: boolean;
   costs: BusinessCost[];
   channels: SalesChannel[];
   /** False until the person has looked at the gas, wage and bill amounts they started with. */

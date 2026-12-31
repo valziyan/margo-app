@@ -15,7 +15,7 @@ export const BIZ = 'users/ana/businesses/main';
 /** Saves the example shop, or an empty one, as if Ana had set it up before. */
 export function seed({ examples = true, settings = {} }: { examples?: boolean; settings?: Partial<Settings> } = {}) {
   const book = exampleBook(1);
-  store.set(BIZ, { settings: { ...book.settings, shop: 'Ana’s Kitchen', ...settings }, onboarded: true });
+  store.set(BIZ, { settings: { ...book.settings, salesKnown: true, shop: 'Ana’s Kitchen', ...settings }, onboarded: true });
   if (!examples) return;
   for (const kind of ['ingredients', 'recipes', 'combos'] as const) {
     for (const { id, ...rest } of book[kind]) store.set(`${BIZ}/${kind}/${id}`, JSON.parse(JSON.stringify(rest)));
